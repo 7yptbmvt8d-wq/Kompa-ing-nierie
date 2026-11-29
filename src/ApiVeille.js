@@ -11,8 +11,15 @@ function apiVeille() {
       });
     var journal = Db_lire(TABLES.JOURNAL_MOTEUR).map(function (j) { return versClient_(TABLES.JOURNAL_MOTEUR, j); })
       .sort(function (x, y) { return String(y.date).localeCompare(String(x.date)); }).slice(0, 6);
+    var ecartes = Db_lire(TABLES.AVIS_ECARTES).map(function (e) {
+      var c = versClient_(TABLES.AVIS_ECARTES, e);
+      delete c.donnees;
+      return c;
+    }).sort(function (x, y) { return String(y.date).localeCompare(String(x.date)); }).slice(0, 300);
     return {
       avis: avis,
+      ecartes: ecartes,
+      ecartesJours: Params_nombre('veille.ecartes_jours', 7),
       journal: journal,
       paca: Params_texte('zone.libelle_paca', 'PACA'),
       seuils: { etudier: Params_nombre('score.seuil_etudier', 60), possible: Params_nombre('score.seuil_possible', 40) },
@@ -37,6 +44,11 @@ function apiCollecter() {
 
 function apiAvisEtudier(idAvis) {
   return repondre_(function () { return versClient_(TABLES.AFFAIRES, Avis_etudier(idAvis)); });
+}
+
+/** « Retenir quand même » un avis écarté par les filtres. */
+function apiAvisRetenir(idEcarte) {
+  return repondre_(function () { return versClient_(TABLES.AVIS, Avis_retenirEcarte(idEcarte)); });
 }
 
 function apiAvisStatut(idAvis, statut) {

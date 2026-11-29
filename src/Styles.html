@@ -323,6 +323,15 @@ textarea.courrier { font-family: var(--kompa-font-sans); font-size: var(--kompa-
 .table-bc td:nth-child(3) { width: 6rem; }
 .table-bc input.champ { width: 100%; min-width: 0; }
 .bpu-suppr { margin-left: auto; }
+.ecartes { margin: var(--kompa-s5) 0; border: var(--kompa-filet-fin); border-radius: var(--kompa-radius); padding: var(--kompa-s2) var(--kompa-s4); }
+.ecartes > summary { cursor: pointer; font-weight: 600; padding: var(--kompa-s2) 0; }
+.table-ecartes { table-layout: fixed; width: 100%; }
+.table-ecartes td { font-size: var(--kompa-fs-small); vertical-align: top; overflow-wrap: anywhere; }
+.table-ecartes th:nth-child(1) { width: 7.5rem; } .table-ecartes th:nth-child(2) { width: 22%; }
+.table-ecartes th:nth-child(4) { width: 20%; } .table-ecartes th:nth-child(5) { width: 11rem; }
+.table-ecartes td:nth-child(5) .bouton { white-space: nowrap; }
+@media (max-width: 720px) { .table-ecartes { table-layout: auto; } .table-ecartes th:nth-child(1), .table-ecartes td:nth-child(1) { display: none; } }
+.motif-ecarte { display: inline-block; font-size: 13px; padding: 2px 8px; border-radius: 10px; background: var(--kompa-brume); }
 .fiche-paire { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--kompa-s5); align-items: stretch; }
 .fiche-paire > div > .fiche-bloc { height: calc(100% - var(--kompa-s6)); box-sizing: border-box; }
 #pieces-offre.carte-bloc { border: var(--kompa-filet-fin); border-radius: var(--kompa-radius); padding: var(--kompa-s3) var(--kompa-s4); }

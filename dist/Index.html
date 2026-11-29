@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Kartes Affaires 1.8.1 — fichier généré par tools/build.js depuis src/. Ne pas modifier ici. -->
+<!-- Kartes Affaires 1.9.0 — fichier généré par tools/build.js depuis src/. Ne pas modifier ici. -->
 <html lang="fr">
 <head>
   <base target="_top">
@@ -391,6 +391,15 @@ textarea.courrier { font-family: var(--kompa-font-sans); font-size: var(--kompa-
 .table-bc td:nth-child(3) { width: 6rem; }
 .table-bc input.champ { width: 100%; min-width: 0; }
 .bpu-suppr { margin-left: auto; }
+.ecartes { margin: var(--kompa-s5) 0; border: var(--kompa-filet-fin); border-radius: var(--kompa-radius); padding: var(--kompa-s2) var(--kompa-s4); }
+.ecartes > summary { cursor: pointer; font-weight: 600; padding: var(--kompa-s2) 0; }
+.table-ecartes { table-layout: fixed; width: 100%; }
+.table-ecartes td { font-size: var(--kompa-fs-small); vertical-align: top; overflow-wrap: anywhere; }
+.table-ecartes th:nth-child(1) { width: 7.5rem; } .table-ecartes th:nth-child(2) { width: 22%; }
+.table-ecartes th:nth-child(4) { width: 20%; } .table-ecartes th:nth-child(5) { width: 11rem; }
+.table-ecartes td:nth-child(5) .bouton { white-space: nowrap; }
+@media (max-width: 720px) { .table-ecartes { table-layout: auto; } .table-ecartes th:nth-child(1), .table-ecartes td:nth-child(1) { display: none; } }
+.motif-ecarte { display: inline-block; font-size: 13px; padding: 2px 8px; border-radius: 10px; background: var(--kompa-brume); }
 .fiche-paire { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--kompa-s5); align-items: stretch; }
 .fiche-paire > div > .fiche-bloc { height: calc(100% - var(--kompa-s6)); box-sizing: border-box; }
 #pieces-offre.carte-bloc { border: var(--kompa-filet-fin); border-radius: var(--kompa-radius); padding: var(--kompa-s3) var(--kompa-s4); }
@@ -3096,8 +3105,31 @@ html[data-theme="neon"] .etape-ao[aria-selected="true"] { background: var(--komp
     var appr = !ap || !ap.active ? '' : '<p class="legende apprentissage">' + (ap.actif
       ? 'La veille apprend de vos décisions (' + ap.decisions + ' : ' + ap.retenus + ' retenue' + (ap.retenus > 1 ? 's' : '') + ', ' + ap.ecartes + ' écartée' + (ap.ecartes > 1 ? 's' : '') + ') : ajustement « Historique » visible dans le détail du pré-score.'
       : 'Apprentissage de vos décisions : ' + ap.decisions + ' sur ' + ap.min + ' nécessaires (ignorez les avis hors cible, étudiez les bons).') + '</p>';
-    el.innerHTML = K.titre('Veille', sousTitre) + barre + appr + table + journal;
+    el.innerHTML = K.titre('Veille', sousTitre) + barre + appr + table + blocEcartes(r) + journal;
     brancher(el, r);
+  }
+
+  // Avis écartés par les filtres : motif en clair, « Retenir quand même »
+  function blocEcartes(r) {
+    var ec = r.ecartes || [];
+    var mail = ec.filter(function (e) { return e.source !== 'BOAMP'; }).length;
+    var titre = 'Avis écartés par les filtres — ' + ec.length + ' sur les ' + r.ecartesJours + ' derniers jours' +
+      (mail ? ' (dont ' + mail + ' d\'alertes e-mail)' : '');
+    if (!ec.length) return '<details class="ecartes" id="ecartes"><summary>' + esc(titre) + '</summary><p class="vide">Aucun avis écarté.</p></details>';
+    return '<details class="ecartes" id="ecartes"' + (filtres.ecartesOuvert ? ' open' : '') + '><summary>' + esc(titre) + '</summary>' +
+      '<p class="legende">Pourquoi l\'app a écarté chaque avis. Si un avis vous intéresse quand même : « Retenir quand même » le remet dans la liste. ' +
+      'Pour changer les règles : ⚙ Paramètres › Veille (mots-clés, exclusions, zone).</p>' +
+      '<div class="tableau-conteneur"><table class="table-ecartes"><thead><tr><th scope="col">Collecte</th><th scope="col">Acheteur</th><th scope="col">Objet</th>' +
+      '<th scope="col">Pourquoi écarté</th><th scope="col"><span class="seul-lecteur">Actions</span></th></tr></thead><tbody>' +
+      ec.map(function (e) {
+        return '<tr data-ecarte="' + esc(e.id) + '"><td class="mono">' + jour(e.date) + '</td>' +
+          '<td>' + esc(e.acheteur) + (e.departement ? ' <span class="mono legende">(' + esc(e.departement) + ')</span>' : '') + '</td>' +
+          '<td class="objet-veille">' + esc(e.objet) + '<div class="legende">' + esc(e.source) +
+            (e.date_limite ? ' · limite <span class="mono">' + jour(e.date_limite) + '</span>' : '') +
+            (e.lien ? ' · <a href="' + esc(e.lien) + '" target="_blank" rel="noopener" data-externe>Voir l\'avis</a>' : '') + '</div></td>' +
+          '<td><span class="motif-ecarte">' + esc(e.motif) + '</span></td>' +
+          '<td class="actions-veille"><button type="button" class="bouton bouton--discret" data-retenir="' + esc(e.id) + '">Retenir quand même</button></td></tr>';
+      }).join('') + '</tbody></table></div></details>';
   }
 
   function ligne(a, r) {
@@ -3144,10 +3176,11 @@ html[data-theme="neon"] .etape-ao[aria-selected="true"] { background: var(--komp
       var b = ev.currentTarget;
       b.disabled = true; b.textContent = 'Collecte en cours…';
       K.appel('apiCollecter').then(function (bilan) {
+        var exclus = bilan.reduce(function (s, x) { return s + (x.exclus || 0); }, 0);
         K.toast(bilan.map(function (x) {
           return x.source + ' : ' + x.lus + ' lu(s), ' + x.retenus + ' nouveau(x)' + (x.exclus ? ', ' + x.exclus + ' écarté(s) par les filtres' : '') +
             (x.doublons ? ', ' + x.doublons + ' déjà vu(s)' : '') + (x.erreurs ? ' — erreur : ' + x.erreurs : '');
-        }).join(' · '));
+        }).join(' · ') + (exclus ? ' — motifs en bas de page, « Avis écartés ».' : ''));
         ecranVeille(el);
       }).catch(function (e) { K.toast(e.message, true); b.disabled = false; b.textContent = 'Collecter maintenant'; });
     });
@@ -3179,6 +3212,18 @@ html[data-theme="neon"] .etape-ao[aria-selected="true"] { background: var(--komp
         });
       });
     };
+    var det = $('#ecartes', el);
+    if (det) det.addEventListener('toggle', function () { filtres.ecartesOuvert = det.open; memoriser(); });
+    $$('[data-retenir]', el).forEach(function (b) {
+      b.addEventListener('click', function () {
+        b.disabled = true; b.textContent = 'Ajout…';
+        K.appel('apiAvisRetenir', b.getAttribute('data-retenir')).then(function (a) {
+          K.toast('Avis retenu (pré-score ' + a.pre_score + ') : il est dans la liste des nouveaux.');
+          K.viderMemoire();
+          ecranVeille(el);
+        }).catch(function (e) { b.disabled = false; b.textContent = 'Retenir quand même'; K.toast(e.message, true); });
+      });
+    });
     changer('data-ignorer', 'ignoré', 'Avis ignoré.');
     changer('data-restaurer', 'nouveau', 'Avis restauré.');
   }

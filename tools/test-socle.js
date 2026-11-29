@@ -19,7 +19,7 @@ test('installer() crée le classeur, les 11 onglets et supprime la feuille par d
   const ss = Object.values(env.classeurs)[0];
   assert.strictEqual(ss.getName(), 'Kartes Affaires — données');
   const noms = ss.getSheets().map((f) => f.getName());
-  assert.deepStrictEqual(noms, ['Avis', 'Affaires', 'Historique', 'Pièces de l\'offre', 'Livrables', 'BPU', 'Bons de commande', 'Critères', 'Factures', 'Relances', 'Acheteurs', 'Paramètres', 'Déclarations', 'Journal moteur', 'Avis archivés']);
+  assert.deepStrictEqual(noms, ['Avis', 'Affaires', 'Historique', 'Pièces de l\'offre', 'Livrables', 'BPU', 'Bons de commande', 'Critères', 'Factures', 'Relances', 'Acheteurs', 'Paramètres', 'Déclarations', 'Avis écartés', 'Journal moteur', 'Avis archivés']);
   assert.ok(rapport.parametresAjoutes > 40);
   assert.deepStrictEqual(brut(rapport.declencheurs), ['sauvegardeHebdo', 'collecteQuotidienne', 'envoyerEmailMatin', 'estIndicesMensuel']);
 });
@@ -457,7 +457,7 @@ test('apiEtat renvoie l\'état du classeur, sérialisable', () => {
   env.ctx.installer({ exercice: false });
   const r = env.ctx.apiEtat();
   assert.ok(r.ok, r.erreur);
-  assert.strictEqual(r.data.onglets.length, 27); // 15 onglets du suivi + 12 du module Estimation
+  assert.strictEqual(r.data.onglets.length, 28); // 16 onglets du suivi + 12 du module Estimation
   assert.ok(r.data.onglets.every((o) => o.present));
   assert.strictEqual(r.data.onglets.find((o) => o.nom === 'Paramètres').lignes, env.ctx.PARAMETRES_DEFAUT.length);
 });
@@ -981,7 +981,7 @@ test('estimation (étape 1) : écran Estimation et onglet de la fiche affaire', 
   assert.strictEqual(acc.estimations[0].acheteur, 'Commune de Digne-les-Bains');
   assert.strictEqual(A.apiEstAffaire(id).data.length, 1);
   assert.strictEqual(A.apiEstAffaire('KI-2099-999').data.length, 0);
-  assert.strictEqual(A.apiEtat().data.onglets.length, 15 + 12);
+  assert.strictEqual(A.apiEtat().data.onglets.length, 16 + 12);
 });
 
 // ——— Module Estimation, étapes 4 à 6 : bibliothèque, estimation au ratio, export ———
@@ -2604,7 +2604,7 @@ test('fluidité : l\'accueil en un seul appel', () => {
   assert.ok(r.ok, r.erreur);
   assert.deepStrictEqual(Object.keys(r.data).sort(), ['alertes', 'ca', 'etat', 'fiscal', 'previsionnel', 'suivi', 'tableau']);
   assert.strictEqual(r.data.etat.onglets, undefined); // accueil : état léger, les onglets ne sont pas relus
-  assert.strictEqual(brut(env.ctx.apiEtat()).data.onglets.length, 27); // 15 onglets du suivi + 12 du module Estimation
+  assert.strictEqual(brut(env.ctx.apiEtat()).data.onglets.length, 28); // 16 onglets du suivi + 12 du module Estimation
 });
 
 test('fluidité : relances recalculées après un changement de statut, pas à la lecture', () => {
@@ -2811,6 +2811,45 @@ test('veille : alerte AWS lue consultation par consultation ; « aucune consulta
   assert.strictEqual(A.Veille_avisEmail_('gmail:m11', 'Nouvelle consultation', 'x <a@b.fr>', 'Voir https://www.achatpublic.com/x — 13001', new Date(), ctx).length, 1);
 });
 
+test('veille : avis écartés notés avec leur motif, sans doublon, purgés après 7 jours ; « Retenir quand même »', () => {
+  const env = creerEnvironnement();
+  const A = env.ctx;
+  A.installer({ exercice: false });
+  const ctx = A.Veille_contexte_();
+  const corps = 'Référence Avis : 2026VILMI26S03\nAcheteur : Ville de Manosque\nCP : 04100 - Ville : Manosque\n' +
+    'Objet : MISSIONS DE SECURITE EN MATIERE DE PROTECTION DE LA SANTE POUR LES OPERATIONS DE TRAVAUX\n' +
+    'Date limite : 04/01/2027 à 12h00\nhttp://www.marches-publics.info/Annonces/AAPC_1909516.htm';
+  const lire = () => A.Veille_avisEmail_('gmail:m1', 'AW Solutions - ALERTE', 'x <courrier@aws-france.com>', corps, new Date(), ctx);
+  const b1 = brut(A.Veille_executer_('Alerte e-mail', lire, ctx));
+  assert.strictEqual(b1.exclus, 1);
+  assert.strictEqual(b1.retenus, 0);
+  const ec = brut(A.Db_lire(A.TABLES.AVIS_ECARTES));
+  assert.strictEqual(ec.length, 1);
+  assert.strictEqual(ec[0].acheteur, 'Ville de Manosque');
+  assert.match(ec[0].motif, /mots-clés/);
+  // Relu le lendemain : pas de doublon
+  A.Veille_executer_('Alerte e-mail', lire, A.Veille_contexte_());
+  assert.strictEqual(A.Db_lire(A.TABLES.AVIS_ECARTES).length, 1);
+  // Visible dans l'écran Veille, sans les données brutes
+  const v = brut(A.apiVeille()).data;
+  assert.strictEqual(v.ecartes.length, 1);
+  assert.strictEqual(v.ecartes[0].donnees, undefined);
+  assert.strictEqual(v.ecartesJours, 7);
+  // Retenir quand même : avis ajouté (au moins « possible »), retiré des écartés
+  const a = brut(A.apiAvisRetenir(ec[0].id)).data;
+  assert.strictEqual(a.statut, 'nouveau');
+  assert.notStrictEqual(a.classement, 'archivé');
+  assert.strictEqual(a.departement, '04');
+  assert.match(a.score_detail, /Retenu à la main/);
+  assert.strictEqual(A.Veille_heureLimite_(A.Db_lire(A.TABLES.AVIS)[0].date_limite), '12:00');
+  assert.strictEqual(A.Db_lire(A.TABLES.AVIS_ECARTES).length, 0);
+  // Purge après 7 jours
+  A.Db_inserer(A.TABLES.AVIS_ECARTES, { date: J(-8), source: 'BOAMP', id_source: 'b1', objet: 'vieux', motif: 'hors zone' });
+  A.Db_inserer(A.TABLES.AVIS_ECARTES, { date: J(-2), source: 'BOAMP', id_source: 'b2', objet: 'récent', motif: 'hors zone' });
+  A.Veille_purgerEcartes_();
+  assert.deepStrictEqual(brut(A.Db_lire(A.TABLES.AVIS_ECARTES).map((x) => x.id_source)), ['b2']);
+});
+
 test('fiche : chaque champ saisissable a une aide ; exemples transmis à l\'interface', () => {
   const env = creerEnvironnement();
   env.ctx.installer({ exercice: false });
@@ -2872,7 +2911,7 @@ test('filtres : hors zone exclu ; Corse (2A, 2B, code postal 20) gardée', () =>
   const ctx = env.ctx.Veille_contexte_();
   const f = (deps) => env.ctx.Veille_filtrer_({ objet: 'AMO programmation d\'une école', departement: deps[0], departements: deps }, ctx);
   assert.strictEqual(f(['59']).garde, false);
-  assert.strictEqual(f(['59']).motif, 'hors zone');
+  assert.strictEqual(f(['59']).motif, 'hors zone (département 59)');
   assert.strictEqual(f(['2A']).garde, true);
   assert.strictEqual(f(['2B']).garde, true);
   assert.strictEqual(f(['75', '13']).garde, true);

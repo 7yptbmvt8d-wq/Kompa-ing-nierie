@@ -320,6 +320,16 @@ function assembler() {
   await p.click('[data-action="collecter"]');
   await p.waitForSelector('.table-veille tbody tr');
   await p.screenshot({ path: path.join(sortie, 'pc-veille.png'), fullPage: true });
+  // Avis écartés : motif visible, « Retenir quand même »
+  await p.click('#ecartes > summary');
+  await p.waitForSelector('#ecartes [data-retenir]');
+  await p.screenshot({ path: path.join(sortie, 'pc-veille-ecartes.png'), fullPage: true });
+  const nAvant = A.Db_lire(A.TABLES.AVIS).length;
+  await p.click('#ecartes [data-retenir]');
+  await p.waitForFunction((n) => document.querySelectorAll('.table-veille tbody tr[data-avis]').length >= 1 && true, nAvant);
+  await p.waitForTimeout(500);
+  assert.strictEqual(A.Db_lire(A.TABLES.AVIS).length, nAvant + 1);
+  await p.click('#ecartes > summary').catch(() => {});
   const digne = A.Db_lire(A.TABLES.AVIS).find((x) => /DIGNE/i.test(x.acheteur));
   await p.click(`[data-etudier="${digne.id}"]`);
   await p.waitForSelector('.fiche-tete h1:has-text("DIGNE")');
@@ -655,7 +665,7 @@ function assembler() {
     await np.check('#apparence [data-theme-choix][value="neon"]');
     assert.strictEqual(await np.evaluate(() => document.documentElement.getAttribute('data-theme')), 'neon');
     assert.strictEqual(await np.evaluate(() => localStorage.getItem('ka.theme')), 'neon');
-    for (const [ecran, attente] of [['#accueil', '#tuiles-accueil .tuile'], ['#finances', '#carte-ca table'], ['#veille', 'table'], ['#affaires', '.fiche-tete, table, .kanban, [data-ouvrir]'], ['#echeancier', 'table, .calendrier, .cal'], ['#estimation', '.sous-nav']]) {
+    for (const [ecran, attente] of [['#accueil', '#tuiles-accueil .tuile'], ['#finances', '#carte-ca table'], ['#veille', 'table:visible'], ['#affaires', '.fiche-tete, table, .kanban, [data-ouvrir]'], ['#echeancier', 'table, .calendrier, .cal'], ['#estimation', '.sous-nav']]) {
       await np.click(`nav a[href="${ecran}"]`);
       await np.waitForSelector(attente);
       await np.waitForTimeout(300);

@@ -25,6 +25,7 @@ function collecteQuotidienne() {
     try { Qonto_synchroniserSiConnecte_(); } catch (e) { console.error('Qonto : ' + e.message); }
     try { Relances_synchroniser(); } catch (e) { console.error('Relances : ' + e.message); }
     try { Veille_archiver_(); } catch (e) { console.error('Archivage : ' + e.message); }
+    try { Veille_purgerEcartes_(); } catch (e) { console.error('Avis écartés : ' + e.message); }
     console.log(JSON.stringify(bilan));
     return bilan;
   } finally {
@@ -59,6 +60,11 @@ function Veille_contexte_() {
     montantMax: Params_nombre('capacite.montant_max_mission', null),
     resteSousPlafond: typeof vise === 'number' ? vise : null,
     existants: Db_lire(TABLES.AVIS),
+    ecartesConnus: (function () {
+      var m = {};
+      Db_lire(TABLES.AVIS_ECARTES).forEach(function (e) { m[String(e.id_source)] = true; });
+      return m;
+    })(),
     apprentissage: Veille_apprentissage_()
   };
 }
@@ -70,10 +76,10 @@ function Veille_executer_(source, lire, ctx) {
   try {
     var bruts = lire();
     bilan.lus = bruts.length;
-    var nouveaux = [];
+    var nouveaux = [], ecartes = [];
     bruts.forEach(function (a) {
       var f = Veille_filtrer_(a, ctx);
-      if (!f.garde) { bilan.exclus++; return; }
+      if (!f.garde) { bilan.exclus++; ecartes.push(Veille_ecarte_(a, f.motif, ctx)); return; }
       if (f.batimentAVerifier) a.batimentAVerifier = true;
       var d = Veille_doublon_(a, ctx.existants.concat(nouveaux));
       if (d) {
@@ -89,6 +95,8 @@ function Veille_executer_(source, lire, ctx) {
       Veille_scorer_(a, ctx);
       nouveaux.push(a);
     });
+    ecartes = ecartes.filter(Boolean);
+    if (ecartes.length) Db_insererPlusieurs(TABLES.AVIS_ECARTES, ecartes);
     var enregistres = Db_insererPlusieurs(TABLES.AVIS, nouveaux);
     ctx.existants = ctx.existants.concat(enregistres);
     bilan.retenus = enregistres.length;
@@ -337,7 +345,7 @@ function Veille_filtrer_(a, ctx) {
   // Zone : départements connus et tous hors zone → exclu (sauf veille.hors_zone = oui)
   var deps = (a.departements || [a.departement]).filter(Boolean);
   if (!ctx.horsZone && deps.length && !deps.some(function (d) { return ctx.paca.indexOf(d) >= 0; })) {
-    return { garde: false, motif: 'hors zone' };
+    return { garde: false, motif: 'hors zone (département ' + deps.join(', ') + ')' };
   }
   var equipement = Veille_contientMot_(objet, ctx.equipements);
   var excl = Veille_contientMot_(objet, ctx.exclusions);
@@ -356,7 +364,7 @@ function Veille_filtrer_(a, ctx) {
   var motOk = ctx.motsCles.some(function (m) {
     return m.length <= 4 ? new RegExp('\\b' + m + '\\b').test(texte) : texte.indexOf(m) >= 0;
   });
-  if (!(cpvOk || descOk || motOk)) return { garde: false, motif: 'hors CPV et mots-clés' };
+  if (!(cpvOk || descOk || motOk)) return { garde: false, motif: 'hors mots-clés (pas d\'AMO, programmation, faisabilité… dans l\'objet) et hors CPV' };
   if (ctx.batimentRequis && !Veille_contientMot_(objet, ctx.motsBatiment)) {
     // Assouplissement (19/11/2026) : une AMO explicite sans mot du bâtiment (« assistance technique à maîtrise
     // d'ouvrage pour les marchés de travaux », « AMO cadre de vie ») est gardée en « possible », bâtiment à vérifier.
@@ -435,7 +443,7 @@ function Veille_refiltrer_() {
     if (a.statut !== 'nouveau') return;
     var f = Veille_filtrer_({ acheteur: a.acheteur, objet: a.objet, cpv: a.cpv, descripteurs: '', departement: a.departement, departements: [a.departement], texte: '' }, ctx);
     // Les avis collectés avant ce filtre ont passé le contrôle CPV / mots-clés : seul le nouveau tri s'applique
-    if (!f.garde && f.motif !== 'hors CPV et mots-clés') {
+    if (!f.garde && !/^hors mots-clés/.test(f.motif)) {
       Db_maj(TABLES.AVIS, a.id, { statut: 'archivé', classement: 'archivé', score_detail: 'Exclu par les nouveaux filtres : ' + f.motif + ' · ' + (a.score_detail || '') });
       n++;
     }
@@ -550,6 +558,51 @@ function Veille_archiver_(quand) {
   Db_insererPlusieurs(TABLES.AVIS_ARCHIVES, aArchiver);
   Db_supprimerSi(TABLES.AVIS, function (a) { return ids.indexOf(String(a.id)) >= 0; });
   return aArchiver.length;
+}
+
+// ——— Avis écartés par les filtres (motif visible, « Retenir quand même ») ———
+
+/** Ligne « Avis écartés » d'un avis exclu ; null s'il est déjà noté (BOAMP relu chaque jour). */
+function Veille_ecarte_(a, motif, ctx) {
+  var cle = String(a.id_source || '');
+  if (!cle || (ctx.ecartesConnus && ctx.ecartesConnus[cle])) return null;
+  if (ctx.ecartesConnus) ctx.ecartesConnus[cle] = true;
+  var donnees = Object.assign({}, a, { texte: String(a.texte || '').slice(0, 1500) });
+  return {
+    date: new Date(), source: a.source, id_source: cle, acheteur: a.acheteur, departement: a.departement,
+    objet: a.objet, date_limite: a.date_limite, lien: a.lien, motif: motif || 'filtres', donnees: JSON.stringify(donnees)
+  };
+}
+
+/** Avis écartés plus anciens que veille.ecartes_jours : supprimés. */
+function Veille_purgerEcartes_(quand) {
+  var limite = ajouterJours_(aujourdhui_(quand), -Params_nombre('veille.ecartes_jours', 7));
+  return Db_supprimerSi(TABLES.AVIS_ECARTES, function (e) {
+    var d = date_(e.date);
+    return d ? aujourdhui_(d) < limite : false;
+  });
+}
+
+/** « Retenir quand même » : l'avis écarté passe dans les avis (pré-score calculé, au moins « possible »). */
+function Avis_retenirEcarte(idEcarte) {
+  var e = Db_trouver(TABLES.AVIS_ECARTES, idEcarte);
+  if (!e) throw new Error('Avis écarté introuvable : ' + idEcarte);
+  var a = {};
+  try { a = JSON.parse(e.donnees || '{}'); } catch (x) { a = {}; }
+  ['source', 'id_source', 'acheteur', 'departement', 'objet', 'lien'].forEach(function (k) { if (!a[k]) a[k] = e[k]; });
+  ['date_parution', 'date_limite'].forEach(function (k) {
+    var d = a[k] ? new Date(a[k]) : (k === 'date_limite' ? date_(e.date_limite) : null);
+    a[k] = d && !isNaN(d.getTime()) ? d : '';
+  });
+  if (!a.departements) a.departements = [a.departement].filter(Boolean);
+  var ctx = Veille_contexte_();
+  Veille_scorer_(a, ctx);
+  if (a.classement === 'archivé') a.classement = 'possible';
+  a.statut = 'nouveau';
+  a.score_detail = (a.score_detail ? a.score_detail + ' · ' : '') + 'Retenu à la main (écarté : ' + e.motif + ')';
+  var avis = Db_inserer(TABLES.AVIS, a);
+  Db_supprimerSi(TABLES.AVIS_ECARTES, function (x) { return String(x.id) === String(idEcarte); });
+  return avis;
 }
 
 // ——— Actions sur les avis ———

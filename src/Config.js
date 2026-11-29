@@ -8,7 +8,7 @@
 var APP = {
   NOM: 'Kartes Affaires',
   ENTREPRISE: 'Kartes Ingénierie',
-  VERSION: '1.8.1',
+  VERSION: '1.9.0',
   CLASSEUR: 'Kartes Affaires — données',
   DOSSIER_SAUVEGARDES: 'Kartes Affaires — sauvegardes',
   ANCIEN_NOM: 'Kompa', // nom d'avant le 22/11/2026 : fichiers et dossiers renommés par la mise à jour automatique
@@ -171,6 +171,14 @@ var TABLES = {
     colonnes: ['id', 'ca_declare', 'date_declaration', 'commentaire'],
     nombres: ['ca_declare'],
     texteBrut: ['id']
+  },
+  AVIS_ECARTES: {
+    onglet: 'Avis écartés',
+    cle: 'id',
+    prefixe: 'AE',
+    colonnes: ['id', 'date', 'source', 'id_source', 'acheteur', 'departement', 'objet', 'date_limite', 'lien', 'motif', 'donnees'],
+    horodatages: ['date'],
+    texteBrut: ['id_source', 'objet', 'motif', 'donnees']
   },
   JOURNAL_MOTEUR: {
     onglet: 'Journal moteur',
