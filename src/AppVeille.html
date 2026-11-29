@@ -123,7 +123,10 @@
       var b = ev.currentTarget;
       b.disabled = true; b.textContent = 'Collecte en cours…';
       K.appel('apiCollecter').then(function (bilan) {
-        K.toast(bilan.map(function (x) { return x.source + ' : ' + x.retenus + ' nouveau(x)' + (x.erreurs ? ' — erreur' : ''); }).join(' · '));
+        K.toast(bilan.map(function (x) {
+          return x.source + ' : ' + x.lus + ' lu(s), ' + x.retenus + ' nouveau(x)' + (x.exclus ? ', ' + x.exclus + ' écarté(s) par les filtres' : '') +
+            (x.doublons ? ', ' + x.doublons + ' déjà vu(s)' : '') + (x.erreurs ? ' — erreur : ' + x.erreurs : '');
+        }).join(' · '));
         ecranVeille(el);
       }).catch(function (e) { K.toast(e.message, true); b.disabled = false; b.textContent = 'Collecter maintenant'; });
     });

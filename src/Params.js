@@ -55,7 +55,7 @@ var PARAMETRES_DEFAUT = [
   ['veille.apprentissage_min', '15', 'Nombre de décisions (avis ignorés ou étudiés, No-go) à partir duquel l\'apprentissage s\'applique'],
   ['veille.archivage_jours', '60', 'Avis échus depuis plus de N jours déplacés dans l\'onglet « Avis archivés » (allège l\'écran Veille)'],
   ['veille.fenetre_jours', '3', 'Avis BOAMP et alertes des N derniers jours (le dédoublonnage évite les reprises)'],
-  ['veille.plateformes_domaines', 'marches-publics.gouv.fr;marches-publics.info;achatpublic.com;marches-securises.fr;e-marchespublics.com;marchesonline.com;francemarches.com;klekoon.com;maximilien.fr;demat-ampa.fr;awsolutions.fr;boamp.fr;ampmetropole.fr;safetender.com;ville-gap.fr;maregionsud.fr;departement13.fr;laprovencemarchespublics.com',
+  ['veille.plateformes_domaines', 'marches-publics.gouv.fr;marches-publics.info;aws-france.com;atline.fr;achatpublic.com;marches-securises.fr;e-marchespublics.com;marchesonline.com;francemarches.com;klekoon.com;maximilien.fr;demat-ampa.fr;awsolutions.fr;boamp.fr;ampmetropole.fr;safetender.com;ville-gap.fr;maregionsud.fr;departement13.fr;laprovencemarchespublics.com',
     'Domaines des plateformes : sert à repérer le lien de la consultation dans les alertes e-mail'],
 
   // Zones (§ 3.2)
@@ -229,7 +229,7 @@ var REMPLACEMENTS_PARAMETRES = [
 
 /** Valeurs ajoutées aux listes existantes, même modifiées (sans doublon, sans retirer les vôtres). */
 var AJOUTS_PARAMETRES = [
-  ['veille.plateformes_domaines', 'ampmetropole.fr;safetender.com;ville-gap.fr;maregionsud.fr;departement13.fr;laprovencemarchespublics.com'],
+  ['veille.plateformes_domaines', 'ampmetropole.fr;safetender.com;ville-gap.fr;maregionsud.fr;departement13.fr;laprovencemarchespublics.com;aws-france.com;atline.fr'],
   ['drive.sous_dossiers_gagnee', '09 Estimations']
 ];
 

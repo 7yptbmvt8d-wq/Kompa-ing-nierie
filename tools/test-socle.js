@@ -2767,12 +2767,48 @@ test('plateformes : nouveaux domaines ajoutés à une liste existante, même mod
   const r = brut(A.installer({ exercice: false }));
   assert.ok(r.parametresMisAJour.indexOf('veille.plateformes_domaines') >= 0);
   assert.deepStrictEqual(brut(A.Params_liste('veille.plateformes_domaines')),
-    ['achatpublic.com', 'mon-site.fr', 'ampmetropole.fr', 'safetender.com', 'ville-gap.fr', 'maregionsud.fr', 'departement13.fr', 'laprovencemarchespublics.com']);
+    ['achatpublic.com', 'mon-site.fr', 'ampmetropole.fr', 'safetender.com', 'ville-gap.fr', 'maregionsud.fr', 'departement13.fr', 'laprovencemarchespublics.com', 'aws-france.com', 'atline.fr']);
   assert.deepStrictEqual(brut(A.installer({ exercice: false })).parametresMisAJour, []); // rien de plus au 2e passage
   const ctx = A.Veille_contexte_();
   const a = A.Veille_depuisEmail_('m1', 'Nouvelle consultation', 'Métropole <alerte@x.fr>',
     'Voir https://www.exemple.fr/pub puis https://marchespublics.ampmetropole.fr/entreprise/consultation/123 — 13001 Marseille', new Date(), ctx);
   assert.strictEqual(a.lien, 'https://marchespublics.ampmetropole.fr/entreprise/consultation/123');
+});
+
+test('veille : alerte AWS lue consultation par consultation ; « aucune consultation » ignorée', () => {
+  const env = creerEnvironnement();
+  const A = env.ctx;
+  A.installer({ exercice: false });
+  const ctx = A.Veille_contexte_();
+  assert.match(A.Veille_requeteGmail_(ctx), /aws-france\.com/);
+  const corps = 'VOS APPELS D\'OFFRES AWS\n\n' +
+    'Référence Avis : 2026VILMI26S03\nAcheteur : Ville de Manosque\nCP : 04100 - Ville : Manosque\n' +
+    'Objet : MISSIONS DE SECURITE EN MATIERE DE PROTECTION DE LA SANTE POUR LES OPERATIONS DE TRAVAUX\n' +
+    'Date limite : 04/01/2027 à 12h00\nhttp://www.marches-publics.info/Annonces/AAPC_1909516.htm\n\n' +
+    'Référence Avis : 26-0412\nAcheteur : Commune de Gap\nCP : 05000 - Ville : Gap\n' +
+    'Objet : Assistance à maîtrise d\'ouvrage pour la réhabilitation de l\'école Jean Macé\n' +
+    'Date limite : 15/01/2027 à 16h00\nhttp://www.marches-publics.info/Annonces/AAPC_1909999.htm\n\n' +
+    '1 - Attention depuis le 01/10/2018 tous les dépôts doivent être dématérialisés ! 75008 Paris\n' +
+    'Testez la dématérialisation : https://www.marches-publics.info/pratique-depotdetest.htm';
+  const avis = brut(A.Veille_avisEmail_('gmail:m9', 'AW Solutions - ALERTE SUR APPEL D\'OFFRE', 'Alerte AW Solutions <courrier@aws-france.com>', corps, new Date(2026, 10, 29), ctx));
+  assert.strictEqual(avis.length, 2);
+  assert.strictEqual(avis[0].id_source, 'gmail:m9');
+  assert.strictEqual(avis[1].id_source, 'gmail:m9#2');
+  assert.strictEqual(avis[0].acheteur, 'Ville de Manosque');
+  assert.strictEqual(avis[0].reference_acheteur, '2026VILMI26S03');
+  assert.strictEqual(avis[0].departement, '04');
+  assert.match(avis[0].objet, /^MISSIONS DE SECURITE/);
+  assert.strictEqual(avis[0].lien, 'http://www.marches-publics.info/Annonces/AAPC_1909516.htm');
+  assert.strictEqual(A.Veille_heureLimite_(A.Veille_avisEmail_('gmail:m9', 's', 'd', corps, new Date(), ctx)[0].date_limite), '12:00');
+  assert.strictEqual(avis[1].departement, '05');
+  assert.strictEqual(avis[1].lien, 'http://www.marches-publics.info/Annonces/AAPC_1909999.htm');
+  // La 2e consultation (AMO école) passe les filtres
+  assert.strictEqual(A.Veille_filtrer_(A.Veille_avisEmail_('gmail:m9', 's', 'd', corps, new Date(), ctx)[1], ctx).garde, true);
+  // Marchés Sécurisés « Aucune nouvelle consultation » : rien
+  assert.deepStrictEqual(brut(A.Veille_avisEmail_('gmail:m10', 'Veille AO - Aucune nouvelle consultation ne correspond à vos critères', 'marches-securises.fr <marches-securises@atline.fr>',
+    'Aujourd\'hui (29/11/2026), aucune consultation nouvelle, correspondant à vos critères de recherche, n\'a été publiée', new Date(), ctx)), []);
+  // E-mail non structuré : un avis générique, comme avant
+  assert.strictEqual(A.Veille_avisEmail_('gmail:m11', 'Nouvelle consultation', 'x <a@b.fr>', 'Voir https://www.achatpublic.com/x — 13001', new Date(), ctx).length, 1);
 });
 
 test('fiche : chaque champ saisissable a une aide ; exemples transmis à l\'interface', () => {

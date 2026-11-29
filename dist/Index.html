@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Kartes Affaires 1.8.0 — fichier généré par tools/build.js depuis src/. Ne pas modifier ici. -->
+<!-- Kartes Affaires 1.8.1 — fichier généré par tools/build.js depuis src/. Ne pas modifier ici. -->
 <html lang="fr">
 <head>
   <base target="_top">
@@ -3144,7 +3144,10 @@ html[data-theme="neon"] .etape-ao[aria-selected="true"] { background: var(--komp
       var b = ev.currentTarget;
       b.disabled = true; b.textContent = 'Collecte en cours…';
       K.appel('apiCollecter').then(function (bilan) {
-        K.toast(bilan.map(function (x) { return x.source + ' : ' + x.retenus + ' nouveau(x)' + (x.erreurs ? ' — erreur' : ''); }).join(' · '));
+        K.toast(bilan.map(function (x) {
+          return x.source + ' : ' + x.lus + ' lu(s), ' + x.retenus + ' nouveau(x)' + (x.exclus ? ', ' + x.exclus + ' écarté(s) par les filtres' : '') +
+            (x.doublons ? ', ' + x.doublons + ' déjà vu(s)' : '') + (x.erreurs ? ' — erreur : ' + x.erreurs : '');
+        }).join(' · '));
         ecranVeille(el);
       }).catch(function (e) { K.toast(e.message, true); b.disabled = false; b.textContent = 'Collecter maintenant'; });
     });

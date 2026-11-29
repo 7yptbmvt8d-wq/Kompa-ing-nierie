@@ -225,11 +225,67 @@ function Veille_lireGmail_(ctx) {
       if (connus[id]) return;
       connus[id] = true;
       traites.push(id);
-      avis.push(Veille_depuisEmail_(id, msg.getSubject(), msg.getFrom(), msg.getPlainBody(), msg.getDate(), ctx));
+      avis = avis.concat(Veille_avisEmail_(id, msg.getSubject(), msg.getFrom(), msg.getPlainBody(), msg.getDate(), ctx));
     });
   });
   props.setProperty('GMAIL_TRAITES', JSON.stringify(traites.slice(-400)));
   return avis;
+}
+
+/**
+ * Alerte e-mail → liste d'avis.
+ *  - « Aucune nouvelle consultation » (Marchés Sécurisés…) : aucun avis.
+ *  - Alerte structurée (AWS : « Référence Avis : … / Acheteur : … / CP : … / Objet : … / Date limite : … » puis le lien) :
+ *    un avis par consultation, l'objet est celui de la consultation et non le sujet de l'e-mail.
+ *  - Sinon : un avis générique par e-mail (Veille_depuisEmail_).
+ */
+function Veille_avisEmail_(id, sujet, de, corps, quand, ctx) {
+  corps = String(corps || '');
+  if (/aucune\s+(nouvelle\s+)?consultation/i.test(String(sujet || '') + ' ' + corps.slice(0, 1500))) return [];
+  var blocs = Veille_blocsAlerte_(corps);
+  if (!blocs.length) return [Veille_depuisEmail_(id, sujet, de, corps, quand, ctx)];
+  return blocs.map(function (b, i) {
+    var a = Veille_depuisEmail_(i ? id + '#' + (i + 1) : id, b.objet, de, b.texte, quand, ctx);
+    if (b.acheteur) { a.acheteur = b.acheteur; a.type_acheteur = Veille_typeAcheteur_(b.acheteur); }
+    if (b.reference) a.reference_acheteur = b.reference;
+    if (b.cp) {
+      var dep = b.cp.slice(0, 2);
+      a.departements = [dep].concat(a.departements.filter(function (d) { return d !== dep; }));
+      a.departement = dep;
+    }
+    return a;
+  });
+}
+
+/** Consultations d'une alerte structurée : un bloc par « Référence Avis » (ou par « Objet ») ; [] si l'e-mail n'en a pas. */
+function Veille_blocsAlerte_(corps) {
+  var reRef = /r[ée]f[ée]rence\s+(?:de\s+l.)?avis\s*:/ig, reObjet = /(?:^|\n)[ \t*]*objet(?:\s+du\s+march[ée])?\s*:/ig;
+  var debuts = [], m;
+  while ((m = reRef.exec(corps))) debuts.push(m.index);
+  if (!debuts.length) while ((m = reObjet.exec(corps))) debuts.push(m.index);
+  var blocs = [];
+  debuts.forEach(function (d, i) {
+    var texte = corps.slice(d, Math.min(debuts[i + 1] || corps.length, d + 1500));
+    var objet = (texte.match(/objet(?:\s+du\s+march[ée])?\s*:\s*([^\n]+)/i) || [])[1];
+    if (!objet || !objet.trim()) return;
+    blocs.push({
+      texte: texte,
+      objet: objet.replace(/\*/g, '').trim(),
+      acheteur: ((texte.match(/(?:acheteur|organisme|pouvoir adjudicateur)\s*:\s*([^\n]+)/i) || [])[1] || '').replace(/\*/g, '').trim(),
+      reference: ((texte.match(/r[ée]f[ée]rence(?:\s+(?:de\s+l.)?avis)?\s*:\s*([^\n]+)/i) || [])[1] || '').trim(),
+      cp: (texte.match(/\b(?:cp|code postal)\s*:\s*(\d{5})\b/i) || [])[1] || ''
+    });
+  });
+  return blocs;
+}
+
+/** « Date limite : 04/01/2027 à 12h00 » → Date (heure comprise si elle est donnée), '' sinon. */
+function Veille_dateLimiteTexte_(corps) {
+  var dl = String(corps || '').match(/(?:date\s+limite|remise\s+des\s+(?:offres|plis)|r[ée]ception\s+des\s+(?:offres|plis))[^0-9]{0,60}(\d{1,2})[\/.](\d{1,2})[\/.](\d{2,4})(?:\s*(?:à|a|-)?\s*(\d{1,2})\s*[h:]\s*(\d{2})?)?/i);
+  if (!dl) return '';
+  var h = dl[4] ? Number(dl[4]) : 0, mn = dl[5] ? Number(dl[5]) : 0;
+  if (h > 23 || mn > 59) { h = 0; mn = 0; }
+  return new Date(Number(dl[3].length === 2 ? '20' + dl[3] : dl[3]), Number(dl[2]) - 1, Number(dl[1]), h, mn);
 }
 
 /**
@@ -244,8 +300,7 @@ function Veille_depuisEmail_(id, sujet, de, corps, quand, ctx) {
   });
   var domaines = Params_liste('veille.plateformes_domaines');
   var lien = liens.filter(function (u) { return domaines.some(function (dm) { return u.indexOf(dm) >= 0; }); })[0] || liens[0] || '';
-  var dl = corps.match(/(?:date\s+limite|remise\s+des\s+(?:offres|plis)|r[ée]ception\s+des\s+(?:offres|plis))[^0-9]{0,60}(\d{1,2})[\/.](\d{1,2})[\/.](\d{2,4})/i);
-  var dateLimite = dl ? new Date(Number(dl[3].length === 2 ? '20' + dl[3] : dl[3]), Number(dl[2]) - 1, Number(dl[1])) : '';
+  var dateLimite = Veille_dateLimiteTexte_(corps);
   var cp = corps.match(/\b(\d{2})\d{3}\b/g) || [];
   var deps = cp.map(function (c) { return c.slice(0, 2); });
   var acheteurMatch = corps.match(/(?:acheteur|organisme|pouvoir adjudicateur)\s*:\s*([^\n]+)/i);
