@@ -562,10 +562,10 @@ function Veille_archiver_(quand) {
 
 // ——— Avis écartés par les filtres (motif visible, « Retenir quand même ») ———
 
-/** Ligne « Avis écartés » d'un avis exclu ; null s'il est déjà noté (BOAMP relu chaque jour). */
+/** Ligne « Avis écartés » d'une alerte e-mail exclue (BOAMP non noté) ; null sinon ou si elle est déjà notée. */
 function Veille_ecarte_(a, motif, ctx) {
   var cle = String(a.id_source || '');
-  if (!cle || (ctx.ecartesConnus && ctx.ecartesConnus[cle])) return null;
+  if (a.source !== SOURCE_GMAIL || !cle || (ctx.ecartesConnus && ctx.ecartesConnus[cle])) return null;
   if (ctx.ecartesConnus) ctx.ecartesConnus[cle] = true;
   var donnees = Object.assign({}, a, { texte: String(a.texte || '').slice(0, 1500) });
   return {
@@ -574,10 +574,11 @@ function Veille_ecarte_(a, motif, ctx) {
   };
 }
 
-/** Avis écartés plus anciens que veille.ecartes_jours : supprimés. */
+/** Avis écartés plus anciens que veille.ecartes_jours (ou venus du BOAMP, notés par la 1.9.0) : supprimés. */
 function Veille_purgerEcartes_(quand) {
   var limite = ajouterJours_(aujourdhui_(quand), -Params_nombre('veille.ecartes_jours', 7));
   return Db_supprimerSi(TABLES.AVIS_ECARTES, function (e) {
+    if (e.source !== SOURCE_GMAIL) return true;
     var d = date_(e.date);
     return d ? aujourdhui_(d) < limite : false;
   });

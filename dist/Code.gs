@@ -1,4 +1,4 @@
-/* Kartes Affaires 1.9.0 — fichier généré par tools/build.js depuis src/. Ne pas modifier ici. */
+/* Kartes Affaires 1.9.1 — fichier généré par tools/build.js depuis src/. Ne pas modifier ici. */
 
 // ════════ Setup.js ════════
 
@@ -1667,7 +1667,7 @@ function apiVeille() {
       });
     var journal = Db_lire(TABLES.JOURNAL_MOTEUR).map(function (j) { return versClient_(TABLES.JOURNAL_MOTEUR, j); })
       .sort(function (x, y) { return String(y.date).localeCompare(String(x.date)); }).slice(0, 6);
-    var ecartes = Db_lire(TABLES.AVIS_ECARTES).map(function (e) {
+    var ecartes = Db_lire(TABLES.AVIS_ECARTES).filter(function (e) { return e.source === SOURCE_GMAIL; }).map(function (e) {
       var c = versClient_(TABLES.AVIS_ECARTES, e);
       delete c.donnees;
       return c;
@@ -1848,7 +1848,7 @@ function arrondi_(n) {
 var APP = {
   NOM: 'Kartes Affaires',
   ENTREPRISE: 'Kartes Ingénierie',
-  VERSION: '1.9.0',
+  VERSION: '1.9.1',
   CLASSEUR: 'Kartes Affaires — données',
   DOSSIER_SAUVEGARDES: 'Kartes Affaires — sauvegardes',
   ANCIEN_NOM: 'Kompa', // nom d'avant le 22/11/2026 : fichiers et dossiers renommés par la mise à jour automatique
@@ -2018,7 +2018,7 @@ var TABLES = {
     prefixe: 'AE',
     colonnes: ['id', 'date', 'source', 'id_source', 'acheteur', 'departement', 'objet', 'date_limite', 'lien', 'motif', 'donnees'],
     horodatages: ['date'],
-    texteBrut: ['id_source', 'objet', 'motif', 'donnees']
+    texteBrut: ['id_source', 'departement', 'objet', 'motif', 'donnees']
   },
   JOURNAL_MOTEUR: {
     onglet: 'Journal moteur',
@@ -4403,7 +4403,7 @@ var PARAMETRES_DEFAUT = [
   ['veille.heure_collecte', '6', 'Heure de la collecte quotidienne (0-23)'],
   ['veille.apprentissage', 'oui', 'oui : le pré-score des nouveaux avis tient compte de vos décisions passées (mots des avis ignorés, No-go, étudiés)'],
   ['veille.apprentissage_min', '15', 'Nombre de décisions (avis ignorés ou étudiés, No-go) à partir duquel l\'apprentissage s\'applique'],
-  ['veille.ecartes_jours', '7', 'Avis écartés par les filtres gardés N jours dans l\'onglet « Avis écartés », avec le motif (visibles en bas de l\'écran Veille)'],
+  ['veille.ecartes_jours', '7', 'Consultations d\'alertes e-mail écartées par les filtres gardées N jours dans l\'onglet « Avis écartés », avec le motif (visibles en bas de l\'écran Veille)'],
   ['veille.archivage_jours', '60', 'Avis échus depuis plus de N jours déplacés dans l\'onglet « Avis archivés » (allège l\'écran Veille)'],
   ['veille.fenetre_jours', '3', 'Avis BOAMP et alertes des N derniers jours (le dédoublonnage évite les reprises)'],
   ['veille.plateformes_domaines', 'marches-publics.gouv.fr;marches-publics.info;aws-france.com;atline.fr;achatpublic.com;marches-securises.fr;e-marchespublics.com;marchesonline.com;francemarches.com;klekoon.com;maximilien.fr;demat-ampa.fr;awsolutions.fr;boamp.fr;ampmetropole.fr;safetender.com;ville-gap.fr;maregionsud.fr;departement13.fr;laprovencemarchespublics.com',
@@ -5973,10 +5973,10 @@ function Veille_archiver_(quand) {
 
 // ——— Avis écartés par les filtres (motif visible, « Retenir quand même ») ———
 
-/** Ligne « Avis écartés » d'un avis exclu ; null s'il est déjà noté (BOAMP relu chaque jour). */
+/** Ligne « Avis écartés » d'une alerte e-mail exclue (BOAMP non noté) ; null sinon ou si elle est déjà notée. */
 function Veille_ecarte_(a, motif, ctx) {
   var cle = String(a.id_source || '');
-  if (!cle || (ctx.ecartesConnus && ctx.ecartesConnus[cle])) return null;
+  if (a.source !== SOURCE_GMAIL || !cle || (ctx.ecartesConnus && ctx.ecartesConnus[cle])) return null;
   if (ctx.ecartesConnus) ctx.ecartesConnus[cle] = true;
   var donnees = Object.assign({}, a, { texte: String(a.texte || '').slice(0, 1500) });
   return {
@@ -5985,10 +5985,11 @@ function Veille_ecarte_(a, motif, ctx) {
   };
 }
 
-/** Avis écartés plus anciens que veille.ecartes_jours : supprimés. */
+/** Avis écartés plus anciens que veille.ecartes_jours (ou venus du BOAMP, notés par la 1.9.0) : supprimés. */
 function Veille_purgerEcartes_(quand) {
   var limite = ajouterJours_(aujourdhui_(quand), -Params_nombre('veille.ecartes_jours', 7));
   return Db_supprimerSi(TABLES.AVIS_ECARTES, function (e) {
+    if (e.source !== SOURCE_GMAIL) return true;
     var d = date_(e.date);
     return d ? aujourdhui_(d) < limite : false;
   });

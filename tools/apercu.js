@@ -39,7 +39,9 @@ function assembler() {
   const echantillon = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', 'boamp-echantillon.json'), 'utf8'));
   const qontoFactures = []; // API Qonto simulée (factures complétées après la création des affaires)
   const env = creerEnvironnement({ qonto: { cle: 'kompa-demo:secret', factures: qontoFactures }, boamp: echantillon, gmail: [{ id: 'g1', sujet: 'Alerte : étude de faisabilité — salle des fêtes', de: 'Plateforme <a@b.fr>',
-    corps: 'Organisme : Commune de Lurs\nCode postal 04700\nDate limite : 20/12/2026\nhttps://www.achatpublic.com/sdm/ent/gen/ent_detail.do?PCSLID=1' }] });
+    corps: 'Organisme : Commune de Lurs\nCode postal 04700\nDate limite : 20/12/2026\nhttps://www.achatpublic.com/sdm/ent/gen/ent_detail.do?PCSLID=1' },
+  { id: 'g2', sujet: 'AW Solutions - ALERTE SUR APPEL D\'OFFRE', de: 'Alerte AW Solutions <courrier@aws-france.com>',
+    corps: 'Référence Avis : 2026VILMI26S03\nAcheteur : Ville de Manosque\nCP : 04100 - Ville : Manosque\nObjet : MISSIONS DE SECURITE EN MATIERE DE PROTECTION DE LA SANTE POUR LES OPERATIONS DE TRAVAUX\nDate limite : 04/01/2027 à 12h00\nhttp://www.marches-publics.info/Annonces/AAPC_1909516.htm' }] });
   const log = console.log; console.log = () => {};
   env.ctx.installer();
   console.log = log;

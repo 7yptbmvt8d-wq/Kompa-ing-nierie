@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Kartes Affaires 1.9.0 — fichier généré par tools/build.js depuis src/. Ne pas modifier ici. -->
+<!-- Kartes Affaires 1.9.1 — fichier généré par tools/build.js depuis src/. Ne pas modifier ici. -->
 <html lang="fr">
 <head>
   <base target="_top">
@@ -3112,14 +3112,12 @@ html[data-theme="neon"] .etape-ao[aria-selected="true"] { background: var(--komp
   // Avis écartés par les filtres : motif en clair, « Retenir quand même »
   function blocEcartes(r) {
     var ec = r.ecartes || [];
-    var mail = ec.filter(function (e) { return e.source !== 'BOAMP'; }).length;
-    var titre = 'Avis écartés par les filtres — ' + ec.length + ' sur les ' + r.ecartesJours + ' derniers jours' +
-      (mail ? ' (dont ' + mail + ' d\'alertes e-mail)' : '');
-    if (!ec.length) return '<details class="ecartes" id="ecartes"><summary>' + esc(titre) + '</summary><p class="vide">Aucun avis écarté.</p></details>';
+    var titre = 'Alertes e-mail écartées par les filtres — ' + ec.length + ' sur les ' + r.ecartesJours + ' derniers jours';
+    if (!ec.length) return '<details class="ecartes" id="ecartes"><summary>' + esc(titre) + '</summary><p class="vide">Aucune consultation d\'alerte e-mail écartée.</p></details>';
     return '<details class="ecartes" id="ecartes"' + (filtres.ecartesOuvert ? ' open' : '') + '><summary>' + esc(titre) + '</summary>' +
-      '<p class="legende">Pourquoi l\'app a écarté chaque avis. Si un avis vous intéresse quand même : « Retenir quand même » le remet dans la liste. ' +
+      '<p class="legende">Consultations reçues par alerte e-mail (AWS, PLACE, Marchés Sécurisés…) que l\'app a écartées, et pourquoi. Si l\'une vous intéresse quand même : « Retenir quand même » le remet dans la liste. ' +
       'Pour changer les règles : ⚙ Paramètres › Veille (mots-clés, exclusions, zone).</p>' +
-      '<div class="tableau-conteneur"><table class="table-ecartes"><thead><tr><th scope="col">Collecte</th><th scope="col">Acheteur</th><th scope="col">Objet</th>' +
+      '<div class="tableau-conteneur"><table class="table-ecartes"><thead><tr><th scope="col">Reçue</th><th scope="col">Acheteur</th><th scope="col">Objet</th>' +
       '<th scope="col">Pourquoi écarté</th><th scope="col"><span class="seul-lecteur">Actions</span></th></tr></thead><tbody>' +
       ec.map(function (e) {
         return '<tr data-ecarte="' + esc(e.id) + '"><td class="mono">' + jour(e.date) + '</td>' +
@@ -3176,11 +3174,11 @@ html[data-theme="neon"] .etape-ao[aria-selected="true"] { background: var(--komp
       var b = ev.currentTarget;
       b.disabled = true; b.textContent = 'Collecte en cours…';
       K.appel('apiCollecter').then(function (bilan) {
-        var exclus = bilan.reduce(function (s, x) { return s + (x.exclus || 0); }, 0);
+        var exclus = bilan.reduce(function (s, x) { return s + (x.source === 'Alerte e-mail' ? x.exclus || 0 : 0); }, 0);
         K.toast(bilan.map(function (x) {
           return x.source + ' : ' + x.lus + ' lu(s), ' + x.retenus + ' nouveau(x)' + (x.exclus ? ', ' + x.exclus + ' écarté(s) par les filtres' : '') +
             (x.doublons ? ', ' + x.doublons + ' déjà vu(s)' : '') + (x.erreurs ? ' — erreur : ' + x.erreurs : '');
-        }).join(' · ') + (exclus ? ' — motifs en bas de page, « Avis écartés ».' : ''));
+        }).join(' · ') + (exclus ? ' — motifs des alertes écartées en bas de page.' : ''));
         ecranVeille(el);
       }).catch(function (e) { K.toast(e.message, true); b.disabled = false; b.textContent = 'Collecter maintenant'; });
     });

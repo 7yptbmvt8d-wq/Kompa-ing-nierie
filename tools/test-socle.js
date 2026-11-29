@@ -2843,11 +2843,16 @@ test('veille : avis écartés notés avec leur motif, sans doublon, purgés apr�
   assert.match(a.score_detail, /Retenu à la main/);
   assert.strictEqual(A.Veille_heureLimite_(A.Db_lire(A.TABLES.AVIS)[0].date_limite), '12:00');
   assert.strictEqual(A.Db_lire(A.TABLES.AVIS_ECARTES).length, 0);
-  // Purge après 7 jours
-  A.Db_inserer(A.TABLES.AVIS_ECARTES, { date: J(-8), source: 'BOAMP', id_source: 'b1', objet: 'vieux', motif: 'hors zone' });
-  A.Db_inserer(A.TABLES.AVIS_ECARTES, { date: J(-2), source: 'BOAMP', id_source: 'b2', objet: 'récent', motif: 'hors zone' });
+  // BOAMP écarté : pas noté (seules les alertes e-mail le sont)
+  const boamp = () => [{ source: 'BOAMP', id_source: 'B9', acheteur: 'Ville de Lille', objet: 'Étude de faisabilité gymnase', departement: '59', departements: ['59'] }];
+  assert.strictEqual(brut(A.Veille_executer_('BOAMP', boamp, A.Veille_contexte_())).exclus, 1);
+  assert.strictEqual(A.Db_lire(A.TABLES.AVIS_ECARTES).length, 0);
+  // Purge après 7 jours ; lignes BOAMP de la 1.9.0 retirées
+  A.Db_inserer(A.TABLES.AVIS_ECARTES, { date: J(-8), source: 'Alerte e-mail', id_source: 'g1', objet: 'vieux', motif: 'hors zone' });
+  A.Db_inserer(A.TABLES.AVIS_ECARTES, { date: J(-2), source: 'Alerte e-mail', id_source: 'g2', objet: 'récent', motif: 'hors zone' });
+  A.Db_inserer(A.TABLES.AVIS_ECARTES, { date: J(-1), source: 'BOAMP', id_source: 'b3', objet: 'boamp', motif: 'hors zone' });
   A.Veille_purgerEcartes_();
-  assert.deepStrictEqual(brut(A.Db_lire(A.TABLES.AVIS_ECARTES).map((x) => x.id_source)), ['b2']);
+  assert.deepStrictEqual(brut(A.Db_lire(A.TABLES.AVIS_ECARTES).map((x) => x.id_source)), ['g2']);
 });
 
 test('fiche : chaque champ saisissable a une aide ; exemples transmis à l\'interface', () => {

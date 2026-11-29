@@ -11,7 +11,7 @@ function apiVeille() {
       });
     var journal = Db_lire(TABLES.JOURNAL_MOTEUR).map(function (j) { return versClient_(TABLES.JOURNAL_MOTEUR, j); })
       .sort(function (x, y) { return String(y.date).localeCompare(String(x.date)); }).slice(0, 6);
-    var ecartes = Db_lire(TABLES.AVIS_ECARTES).map(function (e) {
+    var ecartes = Db_lire(TABLES.AVIS_ECARTES).filter(function (e) { return e.source === SOURCE_GMAIL; }).map(function (e) {
       var c = versClient_(TABLES.AVIS_ECARTES, e);
       delete c.donnees;
       return c;
