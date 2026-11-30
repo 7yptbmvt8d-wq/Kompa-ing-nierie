@@ -42,6 +42,8 @@
         '<div class="mob-legende">Facture ' + esc(r.numero) + ' · ' + K.euros(r.montant) + ' · intérêts ≈ ' + K.euros(r.interets) + ' + ' + K.euros(r.indemnite) + '</div></div>';
     }).join('');
     alertes += ((d.alertes && d.alertes.seuils) || []).map(function (t) {
+      // Dépassement seulement si les offres déposées sont gagnées : encadré discret (comme sur ordinateur)
+      if (/si les offres déposées sont gagnées/.test(t)) return '<div class="mob-info"><strong>Chiffre d\'affaires (potentiel)</strong><div>' + esc(t) + '</div><div class="mob-legende">À anticiper si vous gagnez.</div></div>';
       return '<div class="mob-alerte"><div class="mob-alerte__tete">Chiffre d\'affaires</div><div>' + esc(t) + '</div></div>';
     }).join('');
     var maj = d.etat && d.etat.majAuto;
@@ -132,10 +134,15 @@
       carte('Chiffre d\'affaires ' + ca.annee, caBloc, 'mob-ca') +
       (d.previsionnel ? carte('CA prévisionnel', '<ul class="mob-liste mob-liste--serree">' + d.previsionnel.annees.slice(0, 3).map(function (an) {
         var micro = an.seuils.filter(function (s) { return s.cle === 'seuil.micro_plafond'; })[0];
-        var pire = an.seuils.filter(function (s) { return s.etat === 'depasse'; }).pop();
+        // Seuil le plus élevé dépassé (certain), sinon dépassé si les offres déposées sont gagnées
+        var plusHaut = function (l) { return l.slice().sort(function (x, y) { return y.seuil - x.seuil; })[0]; };
+        var pire = plusHaut(an.seuils.filter(function (s) { return s.etat === 'depasse'; }));
+        var siGagne = !pire && plusHaut(an.seuils.filter(function (s) { return s.etatTotal === 'depasse'; }));
         return '<li><div class="mob-ligne__tete"><strong>' + an.annee + '</strong><span class="mono">' + K.euros(an.certain) + '</span></div>' +
           '<div class="mob-ligne__tete mob-legende"><span>+ potentiel ' + K.euros(an.potentiel) + '</span>' +
-          (pire ? '<span class="statut statut--ko">' + esc(pire.libelle) + '</span>' : micro ? '<span class="statut statut--ok">marge ' + K.euros(Math.max(micro.seuil - an.certain, 0)) + '</span>' : '') + '</div></li>';
+          (pire ? '<span class="statut statut--ko">' + esc(pire.libelle) + '</span>'
+            : siGagne ? '<span class="statut statut--alerte">si gagné : ' + esc(siGagne.libelle) + '</span>'
+            : micro ? '<span class="statut statut--ok">marge ' + K.euros(Math.max(micro.seuil - an.certain, 0)) + '</span>' : '') + '</div></li>';
       }).join('') + '</ul>') : '') +
       carte('Affaires en cours', statuts) +
       carte('URSSAF ' + f.annee, urssaf) +
