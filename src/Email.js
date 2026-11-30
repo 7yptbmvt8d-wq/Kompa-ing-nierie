@@ -152,7 +152,8 @@ function Email_construire(quand, depuis) {
   if (alerteEst) corps += section('Module Estimation', 1, '<tr><td style="padding:8px 0;color:' + C.rouille + '">' + h(alerteEst) + '</td></tr>');
   var alertesTva = [];
   try { alertesTva = Tva_alertes_(quand); } catch (e) { alertesTva = []; }
-  if (alertesTva.length) corps += section('TVA', alertesTva.length, alertesTva.map(function (t) {
+  try { alertesTva = alertesTva.concat(Numerotation_alertes_()); } catch (e) { /* contrôle indisponible */ }
+  if (alertesTva.length) corps += section('TVA et factures', alertesTva.length, alertesTva.map(function (t) {
     return '<tr><td style="padding:8px 0;border-bottom:1px solid ' + C.filet + ';color:' + C.rouille + '">' + h(t) + '</td></tr>';
   }).join(''));
   var surveillance = [];
@@ -211,7 +212,7 @@ function Email_construire(quand, depuis) {
     .concat(contenu ? [] : ['Rien de nouveau depuis le dernier envoi.', bilanVeille.texte, ''])
     .concat(alertesPrev.length ? ['CA PRÉVISIONNEL : SEUIL DÉPASSÉ'].concat(alertesPrev.map(function (t) { return '- ' + t; })).concat(['']) : [])
     .concat(alerteEst ? ['MODULE ESTIMATION', '- ' + alerteEst, ''] : [])
-    .concat(alertesTva.length ? ['TVA'].concat(alertesTva.map(function (t) { return '- ' + t; })).concat(['']) : [])
+    .concat(alertesTva.length ? ['TVA ET FACTURES'].concat(alertesTva.map(function (t) { return '- ' + t; })).concat(['']) : [])
     .concat(surveillance.length ? ['À VÉRIFIER : FONCTIONNEMENT DE L\'APP'].concat(surveillance.map(function (s) { return '- ' + s.texte; })).concat(['']) : [])
     .concat(['Ouvrir l\'app : ' + url]).join('\n');
 

@@ -190,6 +190,9 @@
         'Facture ' + esc(r.numero) + ' · ' + euros(r.montant) + ' · intérêts moratoires ≈ ' + euros(r.interets) + ' + ' + euros(r.indemnite) + ' d\'indemnité',
         '#finances/encaissements', 'Voir', true);
     });
+    ((d.alertes && d.alertes.numerotation) || []).forEach(function (t) {
+      h += alerte('N°', esc(t), 'Numérotation des factures : chronologique, continue, sans doublon.', '#finances/encaissements', 'Voir', true);
+    });
     ((d.alertes && d.alertes.tva) || []).forEach(function (t) {
       h += alerte('TVA', esc(t), '', '#finances/urssaf', 'Voir', /^TVA due|sans TVA/.test(t));
     });

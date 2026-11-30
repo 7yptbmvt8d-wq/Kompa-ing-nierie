@@ -66,6 +66,7 @@ function Finances_synthese(quand) {
     encaissements: enc,
     fiscal: fiscal,
     tva: (function () { try { return Tva_etat(auj); } catch (e) { return null; } })(),
+    numerotation: (function () { try { return Numerotation_controle(); } catch (e) { return null; } })(),
     resume: {
       enAttente: somme(function (l) { return l.etat === 'facturée' || l.etat === 'en retard'; }),
       enRetard: somme(function (l) { return l.etat === 'en retard'; }),

@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Kartes Affaires 1.12.0 — fichier généré par tools/build.js depuis src/. Ne pas modifier ici. -->
+<!-- Kartes Affaires 1.13.0 — fichier généré par tools/build.js depuis src/. Ne pas modifier ici. -->
 <html lang="fr">
 <head>
   <base target="_top">
@@ -1094,6 +1094,9 @@ html[data-theme="neon"] .etape-ao[aria-selected="true"] { background: var(--komp
       h += alerte('+' + r.jours + ' j', 'Paiement en retard — ' + esc(r.acheteur) + (r.tranche && r.tranche !== 'MISSION' ? ', tranche ' + esc(r.tranche) : ''),
         'Facture ' + esc(r.numero) + ' · ' + euros(r.montant) + ' · intérêts moratoires ≈ ' + euros(r.interets) + ' + ' + euros(r.indemnite) + ' d\'indemnité',
         '#finances/encaissements', 'Voir', true);
+    });
+    ((d.alertes && d.alertes.numerotation) || []).forEach(function (t) {
+      h += alerte('N°', esc(t), 'Numérotation des factures : chronologique, continue, sans doublon.', '#finances/encaissements', 'Voir', true);
     });
     ((d.alertes && d.alertes.tva) || []).forEach(function (t) {
       h += alerte('TVA', esc(t), '', '#finances/urssaf', 'Voir', /^TVA due|sans TVA/.test(t));
@@ -4608,7 +4611,10 @@ html[data-theme="neon"] .etape-ao[aria-selected="true"] { background: var(--komp
           (l.retard ? '<div class="plan-retard">' + l.retard.jours + ' j de retard · intérêts ≈ ' + K.euros(l.retard.interets) + ' + ' + K.euros(l.retard.indemnite) + '</div>' : '') + '</td>' +
         '<td>' + action + '</td></tr>';
     }).join('');
-    zone.innerHTML = '<section class="qonto-fin" id="qonto-fin"></section>' +
+    var num = s.numerotation;
+    var blocNum = !num ? '' : (num.anomalies.length ? '<p class="bandeau bandeau--erreur"><strong>Numérotation des factures.</strong> ' + num.anomalies.map(function (a) { return esc(a.texte); }).join(' ') + '</p>' : '') +
+      (num.prochains.length ? '<p class="legende">Prochain n° de facture : ' + num.prochains.slice(0, 1).map(function (p) { return '<strong class="mono">' + esc(p.numero) + '</strong>'; }).join('') + ' (numérotation chronologique et continue, sans trou).</p>' : '');
+    zone.innerHTML = '<section class="qonto-fin" id="qonto-fin"></section>' + blocNum +
       '<p class="legende">Toutes les affaires gagnées sur une même ligne de temps : facture à la remise du dernier livrable de chaque tranche, paiement à 30 jours.</p>' +
       K.friseCle() + K.frise({ debut: e.debut, fin: e.fin, aujourdhui: e.aujourdhui, libelles: true, pistes: pistes }) +
       '<div class="tableau-conteneur"><table><thead><tr><th scope="col">Affaire</th><th scope="col">Tranche</th><th scope="col" class="num">Montant HT</th><th scope="col">État</th><th scope="col"><span class="seul-lecteur">Action</span></th></tr></thead><tbody>' +
@@ -4831,6 +4837,9 @@ html[data-theme="neon"] .etape-ao[aria-selected="true"] { background: var(--komp
       return '<div class="mob-alerte"><div class="mob-alerte__tete">Paiement en retard · +' + r.jours + ' j</div>' +
         '<div><strong>' + esc(r.acheteur) + '</strong>' + (r.tranche && r.tranche !== 'MISSION' ? ' · tranche ' + esc(r.tranche) : '') + '</div>' +
         '<div class="mob-legende">Facture ' + esc(r.numero) + ' · ' + K.euros(r.montant) + ' · intérêts ≈ ' + K.euros(r.interets) + ' + ' + K.euros(r.indemnite) + '</div></div>';
+    }).join('');
+    alertes += ((d.alertes && d.alertes.numerotation) || []).map(function (t) {
+      return '<div class="mob-alerte"><div class="mob-alerte__tete">Numérotation des factures</div><div>' + esc(t) + '</div></div>';
     }).join('');
     alertes += ((d.alertes && d.alertes.tva) || []).map(function (t) {
       return '<div class="' + (/^TVA due|sans TVA/.test(t) ? 'mob-alerte' : 'mob-info') + '"><div class="mob-alerte__tete">TVA</div><div>' + esc(t) + '</div></div>';

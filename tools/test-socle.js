@@ -2952,7 +2952,7 @@ test('TVA : franchise, alerte à 80 %, perdue au 1er janvier, due dès le dépas
   assert.deepStrictEqual([e.etat, e.depuis], ['due', '2028-01-01']);
   // Accueil, e-mail, écran Finances
   assert.ok(brut(A.apiAccueil()).data.alertes.tva.length >= 1);
-  assert.match(A.Email_construire(quand).html, />TVA <span/);
+  assert.match(A.Email_construire(quand).html, />TVA et factures <span/);
   assert.strictEqual(brut(A.apiFinances()).data.tva.etat, 'due');
 });
 
@@ -2967,6 +2967,26 @@ test('Qonto : facture avec TVA → encaissement HT, TVA notée', () => {
   A.Qonto_synchroniser();
   const fa = brut(A.Db_lire(A.TABLES.FACTURES)).find((x) => x.numero === 'F-2028-001');
   assert.deepStrictEqual([fa.montant, fa.montant_encaisse, fa.montant_tva], [1000, 1000, 200]);
+});
+
+test('numérotation des factures : doublon, trou, ordre des dates, prochain numéro ; annulée = présente', () => {
+  const env = creerEnvironnement();
+  const A = env.ctx;
+  A.installer({ exercice: false });
+  const f = (numero, date, statut) => A.Db_inserer(A.TABLES.FACTURES, { numero, date, montant: 100, qonto_statut: statut || '' });
+  f('F-2027-001', '2027-01-10'); f('F-2027-002', '2027-02-10', 'annulée'); f('F-2027-003', '2027-03-10');
+  let c = brut(A.Numerotation_controle());
+  assert.deepStrictEqual(c.anomalies, []);
+  f('TEST-01', '2026-05-01');
+  c = brut(A.Numerotation_controle());
+  assert.deepStrictEqual(c.prochains.map((p) => p.numero), ['F-2027-004', 'TEST-02']); // série la plus récente en tête
+  f('F-2027-006', '2027-04-10'); f('F-2027-006', '2027-04-11'); f('F-2027-007', '2027-04-01');
+  c = brut(A.Numerotation_controle());
+  assert.deepStrictEqual(c.anomalies.map((a) => a.type), ['doublon', 'trou', 'ordre']);
+  assert.match(c.anomalies[1].texte, /F-2027-004, F-2027-005/);
+  assert.match(c.anomalies[2].texte, /F-2027-007 datée avant la F-2027-006/);
+  assert.strictEqual(brut(A.apiAccueil()).data.alertes.numerotation.length, 3);
+  assert.strictEqual(brut(A.apiFinances()).data.numerotation.prochains[0].numero, 'F-2027-008');
 });
 
 test('fiche : chaque champ saisissable a une aide ; exemples transmis à l\'interface', () => {

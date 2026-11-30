@@ -80,7 +80,8 @@ function apiAccueil() {
       suivi: Suivi_accueil_(),
       etat: Etat_leger_(),
       previsionnel: Previsionnel_ca(),
-      alertes: { retards: Finances_retards_(), seuils: Previsionnel_alertes_(), tva: (function () { try { return Tva_alertes_(); } catch (e) { return []; } })() }
+      alertes: { retards: Finances_retards_(), seuils: Previsionnel_alertes_(), tva: (function () { try { return Tva_alertes_(); } catch (e) { return []; } })(),
+        numerotation: (function () { try { return Numerotation_alertes_(); } catch (e) { return []; } })() }
     };
   });
 }

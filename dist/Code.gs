@@ -1,4 +1,4 @@
-/* Kartes Affaires 1.12.0 — fichier généré par tools/build.js depuis src/. Ne pas modifier ici. */
+/* Kartes Affaires 1.13.0 — fichier généré par tools/build.js depuis src/. Ne pas modifier ici. */
 
 // ════════ Setup.js ════════
 
@@ -1908,7 +1908,7 @@ function arrondi_(n) {
 var APP = {
   NOM: 'Kartes Affaires',
   ENTREPRISE: 'Kartes Ingénierie',
-  VERSION: '1.12.0',
+  VERSION: '1.13.0',
   CLASSEUR: 'Kartes Affaires — données',
   DOSSIER_SAUVEGARDES: 'Kartes Affaires — sauvegardes',
   ANCIEN_NOM: 'Kompa', // nom d'avant le 22/11/2026 : fichiers et dossiers renommés par la mise à jour automatique
@@ -3326,7 +3326,8 @@ function Email_construire(quand, depuis) {
   if (alerteEst) corps += section('Module Estimation', 1, '<tr><td style="padding:8px 0;color:' + C.rouille + '">' + h(alerteEst) + '</td></tr>');
   var alertesTva = [];
   try { alertesTva = Tva_alertes_(quand); } catch (e) { alertesTva = []; }
-  if (alertesTva.length) corps += section('TVA', alertesTva.length, alertesTva.map(function (t) {
+  try { alertesTva = alertesTva.concat(Numerotation_alertes_()); } catch (e) { /* contrôle indisponible */ }
+  if (alertesTva.length) corps += section('TVA et factures', alertesTva.length, alertesTva.map(function (t) {
     return '<tr><td style="padding:8px 0;border-bottom:1px solid ' + C.filet + ';color:' + C.rouille + '">' + h(t) + '</td></tr>';
   }).join(''));
   var surveillance = [];
@@ -3385,7 +3386,7 @@ function Email_construire(quand, depuis) {
     .concat(contenu ? [] : ['Rien de nouveau depuis le dernier envoi.', bilanVeille.texte, ''])
     .concat(alertesPrev.length ? ['CA PRÉVISIONNEL : SEUIL DÉPASSÉ'].concat(alertesPrev.map(function (t) { return '- ' + t; })).concat(['']) : [])
     .concat(alerteEst ? ['MODULE ESTIMATION', '- ' + alerteEst, ''] : [])
-    .concat(alertesTva.length ? ['TVA'].concat(alertesTva.map(function (t) { return '- ' + t; })).concat(['']) : [])
+    .concat(alertesTva.length ? ['TVA ET FACTURES'].concat(alertesTva.map(function (t) { return '- ' + t; })).concat(['']) : [])
     .concat(surveillance.length ? ['À VÉRIFIER : FONCTIONNEMENT DE L\'APP'].concat(surveillance.map(function (s) { return '- ' + s.texte; })).concat(['']) : [])
     .concat(['Ouvrir l\'app : ' + url]).join('\n');
 
@@ -3637,6 +3638,7 @@ function Finances_synthese(quand) {
     encaissements: enc,
     fiscal: fiscal,
     tva: (function () { try { return Tva_etat(auj); } catch (e) { return null; } })(),
+    numerotation: (function () { try { return Numerotation_controle(); } catch (e) { return null; } })(),
     resume: {
       enAttente: somme(function (l) { return l.etat === 'facturée' || l.etat === 'en retard'; }),
       enRetard: somme(function (l) { return l.etat === 'en retard'; }),
@@ -4420,6 +4422,72 @@ function MiseAJour_dernier_() {
     if (!r || (new Date() - new Date(r.date)) > 3 * 86400000) return null;
     return r;
   } catch (e) { return null; }
+}
+
+
+// ════════ Numerotation.js ════════
+
+/**
+ * Contrôle de la numérotation des factures (30/11/2026) : numéros chronologiques, continus, sans doublon
+ * (art. 242 nonies A de l'annexe II du CGI). Séries reconnues : préfixe + numéro final (« F-2027-003 »).
+ * Une facture annulée garde son numéro : elle compte comme présente (pas de trou).
+ */
+
+/** Séries de numéros : { préfixe: [{ n, numero, date (Date|null) }] } (numéros sans chiffre final ignorés). */
+function Numerotation_series_() {
+  var series = {};
+  Db_lire(TABLES.FACTURES).forEach(function (f) {
+    var num = String(f.numero || '').trim();
+    var m = num.match(/^(.*?)(\d+)$/);
+    if (!m) return;
+    var pre = m[1].toUpperCase();
+    (series[pre] = series[pre] || []).push({ n: Number(m[2]), largeur: m[2].length, numero: num, date: date_(f.date) });
+  });
+  return series;
+}
+
+/**
+ * Anomalies : [{ type: 'doublon'|'trou'|'ordre', texte }] et prochain numéro de chaque série.
+ * Seules les séries d'au moins 2 factures sont contrôlées.
+ */
+function Numerotation_controle() {
+  var series = Numerotation_series_(), anomalies = [], prochains = [];
+  Object.keys(series).sort().forEach(function (pre) {
+    var l = series[pre].slice().sort(function (a, b) { return a.n - b.n; });
+    var der = l[l.length - 1];
+    var fmt = function (n) { var s = String(n); while (s.length < der.largeur) s = '0' + s; return pre + s; };
+    var recente = l.reduce(function (m, x) { return x.date && (!m || x.date > m) ? x.date : m; }, null);
+    prochains.push({ serie: pre, numero: fmt(der.n + 1), recente: recente ? jourIso_(recente) : '' });
+    if (l.length < 2) return;
+    // Doublons
+    var vus = {};
+    l.forEach(function (x) {
+      if (vus[x.n]) anomalies.push({ type: 'doublon', texte: 'Numéro de facture en double : ' + x.numero + '.' });
+      vus[x.n] = true;
+    });
+    // Trous (entre le plus petit et le plus grand numéro de la série)
+    var manquants = [];
+    for (var n = l[0].n + 1; n < der.n; n++) if (!vus[n]) manquants.push(fmt(n));
+    if (manquants.length) {
+      anomalies.push({ type: 'trou', texte: 'Numéro(s) manquant(s) dans la série ' + pre + '… : ' + manquants.slice(0, 5).join(', ') +
+        (manquants.length > 5 ? ' (+ ' + (manquants.length - 5) + ')' : '') + '. Une facture émise puis supprimée doit être annulée par un avoir, pas effacée.' });
+    }
+    // Ordre : un numéro plus grand daté avant un numéro plus petit
+    for (var i = 1; i < l.length; i++) {
+      if (l[i].date && l[i - 1].date && aujourdhui_(l[i].date) < aujourdhui_(l[i - 1].date)) {
+        anomalies.push({ type: 'ordre', texte: 'Facture ' + l[i].numero + ' datée avant la ' + l[i - 1].numero + ' : la numérotation doit suivre l\'ordre des dates.' });
+        break;
+      }
+    }
+  });
+  // Série de la facture la plus récente en tête (celle en cours)
+  prochains.sort(function (a, b) { return String(b.recente).localeCompare(String(a.recente)); });
+  return { anomalies: anomalies, prochains: prochains };
+}
+
+/** Textes d'alerte (accueil, e-mail). */
+function Numerotation_alertes_() {
+  return Numerotation_controle().anomalies.map(function (a) { return a.texte; });
 }
 
 
@@ -6585,7 +6653,8 @@ function apiAccueil() {
       suivi: Suivi_accueil_(),
       etat: Etat_leger_(),
       previsionnel: Previsionnel_ca(),
-      alertes: { retards: Finances_retards_(), seuils: Previsionnel_alertes_(), tva: (function () { try { return Tva_alertes_(); } catch (e) { return []; } })() }
+      alertes: { retards: Finances_retards_(), seuils: Previsionnel_alertes_(), tva: (function () { try { return Tva_alertes_(); } catch (e) { return []; } })(),
+        numerotation: (function () { try { return Numerotation_alertes_(); } catch (e) { return []; } })() }
     };
   });
 }

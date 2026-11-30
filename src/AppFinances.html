@@ -178,7 +178,10 @@
           (l.retard ? '<div class="plan-retard">' + l.retard.jours + ' j de retard · intérêts ≈ ' + K.euros(l.retard.interets) + ' + ' + K.euros(l.retard.indemnite) + '</div>' : '') + '</td>' +
         '<td>' + action + '</td></tr>';
     }).join('');
-    zone.innerHTML = '<section class="qonto-fin" id="qonto-fin"></section>' +
+    var num = s.numerotation;
+    var blocNum = !num ? '' : (num.anomalies.length ? '<p class="bandeau bandeau--erreur"><strong>Numérotation des factures.</strong> ' + num.anomalies.map(function (a) { return esc(a.texte); }).join(' ') + '</p>' : '') +
+      (num.prochains.length ? '<p class="legende">Prochain n° de facture : ' + num.prochains.slice(0, 1).map(function (p) { return '<strong class="mono">' + esc(p.numero) + '</strong>'; }).join('') + ' (numérotation chronologique et continue, sans trou).</p>' : '');
+    zone.innerHTML = '<section class="qonto-fin" id="qonto-fin"></section>' + blocNum +
       '<p class="legende">Toutes les affaires gagnées sur une même ligne de temps : facture à la remise du dernier livrable de chaque tranche, paiement à 30 jours.</p>' +
       K.friseCle() + K.frise({ debut: e.debut, fin: e.fin, aujourdhui: e.aujourdhui, libelles: true, pistes: pistes }) +
       '<div class="tableau-conteneur"><table><thead><tr><th scope="col">Affaire</th><th scope="col">Tranche</th><th scope="col" class="num">Montant HT</th><th scope="col">État</th><th scope="col"><span class="seul-lecteur">Action</span></th></tr></thead><tbody>' +
