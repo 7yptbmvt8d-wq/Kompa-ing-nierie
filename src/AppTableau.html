@@ -313,7 +313,8 @@
         var reste = s.seuil - a.certain;
         return '<td class="num"><span class="statut ' + CLS_ETAT[x.etat] + '">' + LIB_ETAT[x.etat] + '</span>' +
           '<div class="legende mono">' + (reste >= 0 ? 'marge ' + K.euros(reste) : 'dépassé de ' + K.euros(-reste)) + '</div>' +
-          (x.etatTotal !== x.etat ? '<div class="legende">avec potentiel : ' + LIB_ETAT[x.etatTotal] + '</div>' : '') + '</td>';
+          (x.etatPondere && x.etatPondere !== x.etat ? '<div class="legende">probable : ' + LIB_ETAT[x.etatPondere] + '</div>' : '') +
+          (x.etatTotal !== x.etat && x.etatTotal !== x.etatPondere ? '<div class="legende">si tout est gagné : ' + LIB_ETAT[x.etatTotal] + '</div>' : '') + '</td>';
       }).join('') + '</tr>';
     }).join('');
     var aPreciser = p.affaires.filter(function (a) { return a.aPreciser; }).length;
@@ -338,7 +339,8 @@
         ligne('Prévu', 'prevu', false, 'affaires gagnées, reste à encaisser') +
         ligne('CA certain', 'certain', true) +
         ligne('Potentiel', 'potentiel', false, 'offres déposées et tranches optionnelles non affermies') +
-        ligne('Avec potentiel', 'total', true) +
+        ligne('Avec potentiel', 'total', true, 'si toutes les offres déposées sont gagnées') +
+        ligne('Probable', 'totalPondere', true, 'offres déposées comptées à ' + Math.round(((p.chance && p.chance.taux) || 0) * 100) + ' % : ' + esc((p.chance && p.chance.source) || '')) +
         ligneJ('Jours à produire', 'joursPrevu', 'affaires gagnées : montant de l\'année / prix par jour') +
         ligneJ('Jours potentiels', 'joursPotentiel', 'offres déposées') +
         lignesSeuils +

@@ -90,6 +90,7 @@ var PARAMETRES_DEFAUT = [
   ['seuil.tva_majore', '41250', 'Franchise de TVA, seuil majoré (€)'],
   ['seuil.plafond_vise', '80000', 'Plafond de CA annuel que vous vous fixez, sous le plafond légal (€)'],
   ['seuil.micro_plafond', '83600', 'Plafond micro-entreprise, prestations de services (€)'],
+  ['previsionnel.chance_gain_pct', '30', 'Chance de gain d\'une offre déposée (%), pour le potentiel pondéré : remplacée par votre taux d\'attribution réel dès 5 offres jugées sur 12 mois'],
   ['seuil.alerte_pct', '80', 'Première alerte à ce pourcentage du seuil'],
 
   // Déclarations URSSAF (micro-entreprise)

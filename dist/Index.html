@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Kartes Affaires 1.13.0 — fichier généré par tools/build.js depuis src/. Ne pas modifier ici. -->
+<!-- Kartes Affaires 1.14.0 — fichier généré par tools/build.js depuis src/. Ne pas modifier ici. -->
 <html lang="fr">
 <head>
   <base target="_top">
@@ -3795,7 +3795,8 @@ html[data-theme="neon"] .etape-ao[aria-selected="true"] { background: var(--komp
         var reste = s.seuil - a.certain;
         return '<td class="num"><span class="statut ' + CLS_ETAT[x.etat] + '">' + LIB_ETAT[x.etat] + '</span>' +
           '<div class="legende mono">' + (reste >= 0 ? 'marge ' + K.euros(reste) : 'dépassé de ' + K.euros(-reste)) + '</div>' +
-          (x.etatTotal !== x.etat ? '<div class="legende">avec potentiel : ' + LIB_ETAT[x.etatTotal] + '</div>' : '') + '</td>';
+          (x.etatPondere && x.etatPondere !== x.etat ? '<div class="legende">probable : ' + LIB_ETAT[x.etatPondere] + '</div>' : '') +
+          (x.etatTotal !== x.etat && x.etatTotal !== x.etatPondere ? '<div class="legende">si tout est gagné : ' + LIB_ETAT[x.etatTotal] + '</div>' : '') + '</td>';
       }).join('') + '</tr>';
     }).join('');
     var aPreciser = p.affaires.filter(function (a) { return a.aPreciser; }).length;
@@ -3820,7 +3821,8 @@ html[data-theme="neon"] .etape-ao[aria-selected="true"] { background: var(--komp
         ligne('Prévu', 'prevu', false, 'affaires gagnées, reste à encaisser') +
         ligne('CA certain', 'certain', true) +
         ligne('Potentiel', 'potentiel', false, 'offres déposées et tranches optionnelles non affermies') +
-        ligne('Avec potentiel', 'total', true) +
+        ligne('Avec potentiel', 'total', true, 'si toutes les offres déposées sont gagnées') +
+        ligne('Probable', 'totalPondere', true, 'offres déposées comptées à ' + Math.round(((p.chance && p.chance.taux) || 0) * 100) + ' % : ' + esc((p.chance && p.chance.source) || '')) +
         ligneJ('Jours à produire', 'joursPrevu', 'affaires gagnées : montant de l\'année / prix par jour') +
         ligneJ('Jours potentiels', 'joursPotentiel', 'offres déposées') +
         lignesSeuils +
@@ -4943,11 +4945,11 @@ html[data-theme="neon"] .etape-ao[aria-selected="true"] { background: var(--komp
         // Seuil le plus élevé dépassé (certain), sinon dépassé si les offres déposées sont gagnées
         var plusHaut = function (l) { return l.slice().sort(function (x, y) { return y.seuil - x.seuil; })[0]; };
         var pire = plusHaut(an.seuils.filter(function (s) { return s.etat === 'depasse'; }));
-        var siGagne = !pire && plusHaut(an.seuils.filter(function (s) { return s.etatTotal === 'depasse'; }));
+        var siGagne = !pire && plusHaut(an.seuils.filter(function (s) { return (s.etatPondere || s.etatTotal) === 'depasse'; }));
         return '<li><div class="mob-ligne__tete"><strong>' + an.annee + '</strong><span class="mono">' + K.euros(an.certain) + '</span></div>' +
           '<div class="mob-ligne__tete mob-legende"><span>+ potentiel ' + K.euros(an.potentiel) + '</span>' +
           (pire ? '<span class="statut statut--ko">' + esc(pire.libelle) + '</span>'
-            : siGagne ? '<span class="statut statut--alerte">si gagné : ' + esc(siGagne.libelle) + '</span>'
+            : siGagne ? '<span class="statut statut--alerte">probable : ' + esc(siGagne.libelle) + '</span>'
             : micro ? '<span class="statut statut--ok">marge ' + K.euros(Math.max(micro.seuil - an.certain, 0)) + '</span>' : '') + '</div></li>';
       }).join('') + '</ul>') : '') +
       carte('Affaires en cours', statuts) +

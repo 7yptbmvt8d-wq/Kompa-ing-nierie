@@ -148,11 +148,11 @@
         // Seuil le plus élevé dépassé (certain), sinon dépassé si les offres déposées sont gagnées
         var plusHaut = function (l) { return l.slice().sort(function (x, y) { return y.seuil - x.seuil; })[0]; };
         var pire = plusHaut(an.seuils.filter(function (s) { return s.etat === 'depasse'; }));
-        var siGagne = !pire && plusHaut(an.seuils.filter(function (s) { return s.etatTotal === 'depasse'; }));
+        var siGagne = !pire && plusHaut(an.seuils.filter(function (s) { return (s.etatPondere || s.etatTotal) === 'depasse'; }));
         return '<li><div class="mob-ligne__tete"><strong>' + an.annee + '</strong><span class="mono">' + K.euros(an.certain) + '</span></div>' +
           '<div class="mob-ligne__tete mob-legende"><span>+ potentiel ' + K.euros(an.potentiel) + '</span>' +
           (pire ? '<span class="statut statut--ko">' + esc(pire.libelle) + '</span>'
-            : siGagne ? '<span class="statut statut--alerte">si gagné : ' + esc(siGagne.libelle) + '</span>'
+            : siGagne ? '<span class="statut statut--alerte">probable : ' + esc(siGagne.libelle) + '</span>'
             : micro ? '<span class="statut statut--ok">marge ' + K.euros(Math.max(micro.seuil - an.certain, 0)) + '</span>' : '') + '</div></li>';
       }).join('') + '</ul>') : '') +
       carte('Affaires en cours', statuts) +

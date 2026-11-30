@@ -630,8 +630,12 @@ test('CA prévisionnel : encaissé, prévu (gagnées, répartition par année, r
   // Seuils : 2027 dépasse la franchise de TVA avec le potentiel, pas sans
   const tva = an(2027).seuils.find((s) => s.cle === 'seuil.tva_franchise');
   assert.deepStrictEqual([tva.etat, tva.etatTotal], ['ok', 'depasse']);
-  assert.ok(A.Previsionnel_alertes_(quand).some((t) => /^2027 : .*si les offres déposées sont gagnées/.test(t)));
-  // API et e-mail
+  // Potentiel pondéré : à 30 % de chance de gain, plus d'alerte ; à 100 %, alerte
+  assert.strictEqual(pj.chance.taux, 0.3);
+  assert.ok(!A.Previsionnel_alertes_(quand).some((t) => /^2027 : .*si les offres déposées sont gagnées/.test(t)));
+  A.Params_enregistrer('previsionnel.chance_gain_pct', '100'); A.Params_cache_ = null;
+  assert.ok(A.Previsionnel_alertes_(quand).some((t) => /^2027 : .*si les offres déposées sont gagnées.*comptées à 100 %/.test(t)));
+  // API et e-mail (chance de gain laissée à 100 %)
   assert.strictEqual(ok(A.apiPrevisionnel()).affaires.length, 3);
   assert.match(A.Email_construire(quand).html, /CA prévisionnel : seuil dépassé/);
   // Répartition supérieure au restant : signalée
@@ -2409,6 +2413,11 @@ test('accord-cadre déposé : DQE sur 4 ans réparti par période, part estimée
   assert.deepStrictEqual(af.parAnnee, { 2027: 40256.25, 2028: 40256.25, 2029: 40256.25, 2030: 40256.25 });
   assert.match(af.source, /réparti sur 4 périodes, part estimée 50 % \(2 titulaires, cascade\), début estimé/);
   assert.strictEqual((p.annees.find((x) => x.annee === 2026) || { potentiel: 0 }).potentiel, 0);
+  // Pondéré à 30 % (chance de gain par défaut) : ≈ 12 077 €/an, sous les seuils → pas d'alerte
+  assert.deepStrictEqual(brut(A.Previsionnel_alertes_(quand)), []);
+  assert.strictEqual(p.annees.find((x) => x.annee === 2027).potentielPondere, 12076.88);
+  // Si tout est gagné (100 %) : une seule alerte regroupée
+  A.Params_enregistrer('previsionnel.chance_gain_pct', '100'); A.Params_cache_ = null;
   const al = brut(A.Previsionnel_alertes_(quand));
   assert.strictEqual(al.length, 1, al.join(' | '));
   assert.match(al[0], /^2027 à 2030 : Franchise de TVA dépassé si les offres déposées sont gagnées — jusqu'à 40\s256,25\s€ par an pour 37\s500/);

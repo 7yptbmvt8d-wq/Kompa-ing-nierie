@@ -1,4 +1,4 @@
-/* Kartes Affaires 1.13.0 — fichier généré par tools/build.js depuis src/. Ne pas modifier ici. */
+/* Kartes Affaires 1.14.0 — fichier généré par tools/build.js depuis src/. Ne pas modifier ici. */
 
 // ════════ Setup.js ════════
 
@@ -1908,7 +1908,7 @@ function arrondi_(n) {
 var APP = {
   NOM: 'Kartes Affaires',
   ENTREPRISE: 'Kartes Ingénierie',
-  VERSION: '1.13.0',
+  VERSION: '1.14.0',
   CLASSEUR: 'Kartes Affaires — données',
   DOSSIER_SAUVEGARDES: 'Kartes Affaires — sauvegardes',
   ANCIEN_NOM: 'Kompa', // nom d'avant le 22/11/2026 : fichiers et dossiers renommés par la mise à jour automatique
@@ -4585,6 +4585,7 @@ var PARAMETRES_DEFAUT = [
   ['seuil.tva_majore', '41250', 'Franchise de TVA, seuil majoré (€)'],
   ['seuil.plafond_vise', '80000', 'Plafond de CA annuel que vous vous fixez, sous le plafond légal (€)'],
   ['seuil.micro_plafond', '83600', 'Plafond micro-entreprise, prestations de services (€)'],
+  ['previsionnel.chance_gain_pct', '30', 'Chance de gain d\'une offre déposée (%), pour le potentiel pondéré : remplacée par votre taux d\'attribution réel dès 5 offres jugées sur 12 mois'],
   ['seuil.alerte_pct', '80', 'Première alerte à ce pourcentage du seuil'],
 
   // Déclarations URSSAF (micro-entreprise)
@@ -5254,6 +5255,8 @@ function Previsionnel_ca(quand) {
     }
   });
   var prevu = {}, potentiel = {}, annees = {}, joursPrevu = {}, joursPotentiel = {};
+  // Potentiel pondéré : les offres déposées comptent pour leur chance de gain (taux d'attribution réel dès 5 offres jugées)
+  var chance = Previsionnel_chance_(auj), potentielDepose = {};
   for (var y = anneeCourante; y <= anneeCourante + PREVISIONNEL_HORIZON; y++) annees[y] = true;
   var affaires = [];
   Affaires_lister().forEach(function (a) {
@@ -5292,7 +5295,10 @@ function Previsionnel_ca(quand) {
       rep = { parAnnee: AC_potentiel_(a, auj), aPreciser: false, remarques: [], source: AC_libellePotentiel_(a) };
     }
     var cible = gagnee ? prevu : potentiel;
-    Object.keys(rep.parAnnee).forEach(function (k) { cible[k] = (cible[k] || 0) + rep.parAnnee[k]; annees[k] = true; });
+    Object.keys(rep.parAnnee).forEach(function (k) {
+      cible[k] = (cible[k] || 0) + rep.parAnnee[k]; annees[k] = true;
+      if (deposee) potentielDepose[k] = (potentielDepose[k] || 0) + rep.parAnnee[k];
+    });
     // Jours : saisis dans « Jours par tranche » ; prix de journée saisi, à défaut montant / jours.
     // Jours d'une année = montant de l'année / prix de journée.
     var joursTotal = Affaires_joursTotal_(a.jours_par_tranche);
@@ -5320,17 +5326,36 @@ function Previsionnel_ca(quand) {
     var enc = an === anneeCourante ? (encaisseAnnee[an] || 0) : 0;
     var certain = enc + (prevu[an] || 0);
     var total = certain + (potentiel[an] || 0);
+    // Pondéré : options et reste des accords-cadres gagnés à 100 %, offres déposées × chance de gain
+    var pondere = (potentiel[an] || 0) - (potentielDepose[an] || 0) * (1 - chance.taux);
+    var totalPondere = certain + pondere;
     return {
       annee: an, encaisse: arrondi_(enc), prevu: arrondi_(prevu[an] || 0), certain: arrondi_(certain),
-      potentiel: arrondi_(potentiel[an] || 0), total: arrondi_(total),
+      potentiel: arrondi_(potentiel[an] || 0), total: arrondi_(total), potentielPondere: arrondi_(pondere), totalPondere: arrondi_(totalPondere),
       joursPrevu: Math.round((joursPrevu[an] || 0) * 10) / 10, joursPotentiel: Math.round((joursPotentiel[an] || 0) * 10) / 10,
       seuils: seuils.map(function (s) {
-        return { cle: s.cle, libelle: s.libelle, seuil: s.seuil, etat: etat_(certain, s.seuil, alerte), etatTotal: etat_(total, s.seuil, alerte) };
+        return { cle: s.cle, libelle: s.libelle, seuil: s.seuil, etat: etat_(certain, s.seuil, alerte), etatTotal: etat_(total, s.seuil, alerte), etatPondere: etat_(totalPondere, s.seuil, alerte) };
       })
     };
   });
   affaires.sort(function (x, y) { return String(x.id).localeCompare(String(y.id), 'fr', { numeric: true }); });
-  return { anneeCourante: anneeCourante, annees: lignes, affaires: affaires, seuils: seuils, alertePct: alerte * 100 };
+  return { anneeCourante: anneeCourante, annees: lignes, affaires: affaires, seuils: seuils, alertePct: alerte * 100, chance: chance };
+}
+
+/**
+ * Chance de gain d'une offre déposée : taux d'attribution des 12 derniers mois dès 5 offres jugées,
+ * sinon paramètre previsionnel.chance_gain_pct (30 %). { taux (0 à 1), source, jugees }
+ */
+function Previsionnel_chance_(quand) {
+  var defaut = Math.min(Math.max(Params_nombre('previsionnel.chance_gain_pct', 30), 0), 100) / 100;
+  try {
+    var a = Indicateurs_tableau(quand).attribution;
+    var jugees = a.gagnees + a.perdues;
+    if (jugees >= 5 && a.taux !== null) return { taux: a.taux, source: 'votre taux d\'attribution (' + a.gagnees + ' sur ' + jugees + ', 12 mois)', jugees: jugees };
+    return { taux: defaut, source: 'chance de gain par défaut (paramètre previsionnel.chance_gain_pct' + (jugees ? ', ' + jugees + ' offre(s) jugée(s) seulement' : '') + ')', jugees: jugees };
+  } catch (e) {
+    return { taux: defaut, source: 'chance de gain par défaut', jugees: 0 };
+  }
 }
 
 /**
@@ -5346,18 +5371,19 @@ function Previsionnel_alertes_(quand) {
   p.annees.forEach(function (an) {
     var pire = plusHaut(an.seuils.filter(function (s) { return s.etat === 'depasse'; }));
     if (pire) { out.push(an.annee + ' : ' + pire.libelle + ' dépassé — ' + Courriers_euros_(an.certain) + ' prévus pour ' + Courriers_euros_(pire.seuil)); return; }
-    var pot = plusHaut(an.seuils.filter(function (s) { return s.etatTotal === 'depasse'; }));
+    var pot = plusHaut(an.seuils.filter(function (s) { return s.etatPondere === 'depasse'; }));
     if (!pot) return;
     if (!potentiels[pot.cle]) { potentiels[pot.cle] = { s: pot, annees: [], max: 0 }; ordre.push(pot.cle); }
     potentiels[pot.cle].annees.push(an.annee);
-    potentiels[pot.cle].max = Math.max(potentiels[pot.cle].max, an.total);
+    potentiels[pot.cle].max = Math.max(potentiels[pot.cle].max, an.totalPondere);
   });
   ordre.forEach(function (cle) {
     var g = potentiels[cle], a = g.annees;
     var suite = a.every(function (x, i) { return !i || x === a[i - 1] + 1; });
     var quand = a.length === 1 ? String(a[0]) : suite ? a[0] + ' à ' + a[a.length - 1] : a.join(', ');
     out.push(quand + ' : ' + g.s.libelle + ' dépassé si les offres déposées sont gagnées — ' +
-      (a.length > 1 ? 'jusqu\'à ' + Courriers_euros_(g.max) + ' par an' : Courriers_euros_(g.max)) + ' pour ' + Courriers_euros_(g.s.seuil));
+      (a.length > 1 ? 'jusqu\'à ' + Courriers_euros_(g.max) + ' par an' : Courriers_euros_(g.max)) + ' pour ' + Courriers_euros_(g.s.seuil) +
+      ' (offres comptées à ' + Math.round(p.chance.taux * 100) + ' %, vos chances de gain)');
   });
   return out;
 }
