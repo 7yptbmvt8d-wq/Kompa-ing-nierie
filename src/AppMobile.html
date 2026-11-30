@@ -43,6 +43,9 @@
         '<div><strong>' + esc(r.acheteur) + '</strong>' + (r.tranche && r.tranche !== 'MISSION' ? ' · tranche ' + esc(r.tranche) : '') + '</div>' +
         '<div class="mob-legende">Facture ' + esc(r.numero) + ' · ' + K.euros(r.montant) + ' · intérêts ≈ ' + K.euros(r.interets) + ' + ' + K.euros(r.indemnite) + '</div></div>';
     }).join('');
+    alertes += ((d.alertes && d.alertes.tva) || []).map(function (t) {
+      return '<div class="' + (/^TVA due|sans TVA/.test(t) ? 'mob-alerte' : 'mob-info') + '"><div class="mob-alerte__tete">TVA</div><div>' + esc(t) + '</div></div>';
+    }).join('');
     alertes += ((d.alertes && d.alertes.seuils) || []).map(function (t) {
       // Dépassement seulement si les offres déposées sont gagnées : encadré discret (comme sur ordinateur)
       if (/si les offres déposées sont gagnées/.test(t)) return '<div class="mob-info"><strong>Chiffre d\'affaires (potentiel)</strong><div>' + esc(t) + '</div><div class="mob-legende">À anticiper si vous gagnez.</div></div>';

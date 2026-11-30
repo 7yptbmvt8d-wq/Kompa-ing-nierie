@@ -1,11 +1,11 @@
 <!DOCTYPE html>
-<!-- Kartes Affaires 1.11.0 — fichier généré par tools/build.js depuis src/. Ne pas modifier ici. -->
+<!-- Kartes Affaires 1.12.0 — fichier généré par tools/build.js depuis src/. Ne pas modifier ici. -->
 <html lang="fr">
 <head>
   <base target="_top">
   <meta charset="utf-8">
   <style>
-/* Kompa Ingénierie — variables de la charte (V1).
+/* Kartes Ingénierie — variables de la charte (V1).
    Copie conforme de charte/kompa-kit/tokens.css (sans l'@import des polices,
    chargées dans Styles.html). En cas de mise à jour du kit, recopier ce bloc. */
 :root {
@@ -391,6 +391,12 @@ textarea.courrier { font-family: var(--kompa-font-sans); font-size: var(--kompa-
 .table-bc td:nth-child(3) { width: 6rem; }
 .table-bc input.champ { width: 100%; min-width: 0; }
 .bpu-suppr { margin-left: auto; }
+#carte-tva { margin-bottom: var(--kompa-s5); }
+#carte-tva .jauge { margin: var(--kompa-s3) 0; }
+.tva-marche { margin-top: var(--kompa-s4); }
+.tva-marche > summary { cursor: pointer; font-weight: 600; }
+.tva-marche ol { margin: var(--kompa-s3) 0; padding-left: 1.4rem; }
+.tva-marche li { margin-bottom: var(--kompa-s2); }
 .bandeau--fermable { position: relative; padding-right: 2.6rem; }
 .bandeau__fermer { position: absolute; top: 6px; right: 6px; border: 0; background: none; cursor: pointer; font-size: 15px; color: var(--kompa-gris); padding: 4px 8px; border-radius: 6px; }
 .bandeau__fermer:hover, .bandeau__fermer:focus-visible { background: rgba(0,0,0,.06); color: var(--kompa-encre); }
@@ -1088,6 +1094,9 @@ html[data-theme="neon"] .etape-ao[aria-selected="true"] { background: var(--komp
       h += alerte('+' + r.jours + ' j', 'Paiement en retard — ' + esc(r.acheteur) + (r.tranche && r.tranche !== 'MISSION' ? ', tranche ' + esc(r.tranche) : ''),
         'Facture ' + esc(r.numero) + ' · ' + euros(r.montant) + ' · intérêts moratoires ≈ ' + euros(r.interets) + ' + ' + euros(r.indemnite) + ' d\'indemnité',
         '#finances/encaissements', 'Voir', true);
+    });
+    ((d.alertes && d.alertes.tva) || []).forEach(function (t) {
+      h += alerte('TVA', esc(t), '', '#finances/urssaf', 'Voir', /^TVA due|sans TVA/.test(t));
     });
     ((d.alertes && d.alertes.seuils) || []).forEach(function (t) {
       // Dépassement seulement si les offres déposées sont gagnées : bandeau discret (rien de certain)
@@ -4491,7 +4500,7 @@ html[data-theme="neon"] .etape-ao[aria-selected="true"] { background: var(--komp
   };
 
   // ——— Écran Finances ———
-  var ONGLETS = [['', 'Vue d\'ensemble'], ['previsionnel', 'Prévisionnel'], ['encaissements', 'Encaissements'], ['livre', 'Livre des recettes'], ['urssaf', 'URSSAF et CFE']];
+  var ONGLETS = [['', 'Vue d\'ensemble'], ['previsionnel', 'Prévisionnel'], ['encaissements', 'Encaissements'], ['livre', 'Livre des recettes'], ['urssaf', 'URSSAF, CFE et TVA']];
   var ETATS = { 'à planifier': 'statut--neutre', 'prévue': 'statut--encours', 'facturée': 'statut--alerte', 'en retard': 'statut--ko', 'payée': 'statut--ok' };
 
   function ecranFinances(el, param) {
@@ -4504,11 +4513,44 @@ html[data-theme="neon"] .etape-ao[aria-selected="true"] { background: var(--komp
     K.charger('finances', 'apiFinances', [], function (s) { rendre(zone, s, vue); }, function (e) { zone.innerHTML = K.bandeauErreur(e); });
   }
 
+  // ——— TVA : franchise en base, bascule, marche à suivre ———
+  function blocTva(t) {
+    if (!t) return '<h2>TVA</h2><p class="vide">État de la TVA indisponible.</p>';
+    var jma = function (iso) { var m = String(iso || '').match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? m[3] + '/' + m[2] + '/' + m[1] : ''; };
+    var pastille = t.etat === 'due' ? '<span class="statut statut--ko">TVA due depuis le ' + jma(t.depuis) + '</span>'
+      : t.etat === 'perdue au 1er janvier' ? '<span class="statut statut--alerte">Franchise perdue au 1er janvier ' + (t.annee + 1) + '</span>'
+      : '<span class="statut statut--ok">Franchise en base (pas de TVA)</span>';
+    var pc = function (v) { return Math.min(v / (t.majore * 1.05) * 100, 100).toFixed(2) + '%'; };
+    return '<h2>TVA — franchise en base</h2><p>' + pastille + (t.motif ? ' <span class="legende">' + esc(t.motif) + '</span>' : '') + '</p>' +
+      '<div class="jauge" role="img" aria-label="CA encaissé ' + t.annee + ' ' + K.euros(t.ca) + '"><div class="jauge__encaisse" style="width:' + pc(t.ca) + '"></div>' +
+        '<div class="jauge__repere" style="left:' + pc(t.base) + '" title="Seuil de base"></div><div class="jauge__repere jauge__repere--vise" style="left:' + pc(t.majore) + '" title="Seuil majoré"></div></div>' +
+      '<dl class="liste-def">' +
+        '<dt>CA encaissé ' + t.annee + '</dt><dd class="mono">' + K.euros(t.ca) + '</dd>' +
+        '<dt>Seuil de base</dt><dd><span class="mono">' + K.euros(t.base) + '</span> <span class="legende">' + (t.resteBase > 0 ? 'reste ' + K.euros(t.resteBase) + ' — au-delà : TVA au 1er janvier suivant' : 'dépassé') + '</span></dd>' +
+        '<dt>Seuil majoré</dt><dd><span class="mono">' + K.euros(t.majore) + '</span> <span class="legende">' + (t.resteMajore > 0 ? 'reste ' + K.euros(t.resteMajore) + ' — au-delà : TVA dès le jour du dépassement' : 'dépassé') + '</span></dd>' +
+        '<dt>CA encaissé ' + (t.annee - 1) + '</dt><dd class="mono">' + K.euros(t.caPrecedent) + '</dd>' +
+      '</dl>' +
+      (t.prevision.length ? '<p class="bandeau">' + t.prevision.map(esc).join('<br>') + '</p>' : '') +
+      (t.sansTva.length ? '<p class="bandeau bandeau--erreur">Facture(s) sans TVA depuis la bascule : <span class="mono">' + t.sansTva.map(esc).join(', ') + '</span> — facture rectificative ou avoir à émettre.</p>' : '') +
+      '<details class="tva-marche"' + (t.etat !== 'franchise' ? ' open' : '') + '><summary>Marche à suivre au passage à la TVA</summary><ol>' +
+        '<li><strong>Numéro de TVA intracommunautaire</strong> : le demander au service des impôts des entreprises (messagerie de l\'espace professionnel impots.gouv) s\'il ne figure pas déjà dans votre espace.</li>' +
+        '<li><strong>Factures</strong> : TVA ' + t.taux + ' % (taux normal des prestations d\'ingénierie) ; retirer la mention « TVA non applicable, art. 293 B du CGI » et indiquer le n° de TVA. Dans Qonto : taux de TVA par défaut des factures clients.</li>' +
+        '<li><strong>Signature et courriers</strong> : retirer la mention de franchise de la signature (⚙ Paramètres › courrier.signature). Les relances de l\'app passent seules à « TVA en sus ».</li>' +
+        '<li><strong>Marchés en cours</strong> : les prix de l\'acte d\'engagement restent HT ; la TVA s\'ajoute au taux en vigueur à la facturation. Prévenir l\'acheteur (Chorus Pro : factures avec TVA).</li>' +
+        '<li><strong>Déclarations</strong> : régime réel simplifié par défaut (deux acomptes en juillet et décembre, déclaration annuelle CA12 en mai) ; TVA sur les achats professionnels récupérable.</li>' +
+        '<li><strong>URSSAF</strong> : le chiffre d\'affaires déclaré reste le montant HT encaissé (l\'app retire la TVA des encaissements Qonto).</li>' +
+      '</ol><p class="legende">Seuils (prestations de services) : paramètres seuil.tva_franchise et seuil.tva_majore, à vérifier chaque année.</p></details>';
+  }
+
   function rendre(zone, s, vue) {
     if (vue === 'previsionnel') { K.rendrePrevisionnel(zone, s.previsionnel); return; }
     if (vue === 'encaissements') { rendreEncaissements(zone, s); return; }
     if (vue === 'livre') { chargerLivre(zone, null); return; }
-    if (vue === 'urssaf') { zone.innerHTML = '<section class="carte" id="carte-urssaf"></section>'; K.fiscalAccueil($('#carte-urssaf', zone), s.fiscal); return; }
+    if (vue === 'urssaf') {
+      zone.innerHTML = '<section class="carte" id="carte-tva">' + blocTva(s.tva) + '</section><section class="carte" id="carte-urssaf"></section>';
+      K.fiscalAccueil($('#carte-urssaf', zone), s.fiscal);
+      return;
+    }
     var r = s.resume, an = s.previsionnel.annees;
     var ligne = function (lib, val, rouge) { return '<div class="ligne-fin' + (rouge ? ' ligne-fin--ko' : '') + '"><span>' + lib + '</span><strong class="mono">' + val + '</strong></div>'; };
     zone.innerHTML = '<div class="grille grille--finances">' +
@@ -4789,6 +4831,9 @@ html[data-theme="neon"] .etape-ao[aria-selected="true"] { background: var(--komp
       return '<div class="mob-alerte"><div class="mob-alerte__tete">Paiement en retard · +' + r.jours + ' j</div>' +
         '<div><strong>' + esc(r.acheteur) + '</strong>' + (r.tranche && r.tranche !== 'MISSION' ? ' · tranche ' + esc(r.tranche) : '') + '</div>' +
         '<div class="mob-legende">Facture ' + esc(r.numero) + ' · ' + K.euros(r.montant) + ' · intérêts ≈ ' + K.euros(r.interets) + ' + ' + K.euros(r.indemnite) + '</div></div>';
+    }).join('');
+    alertes += ((d.alertes && d.alertes.tva) || []).map(function (t) {
+      return '<div class="' + (/^TVA due|sans TVA/.test(t) ? 'mob-alerte' : 'mob-info') + '"><div class="mob-alerte__tete">TVA</div><div>' + esc(t) + '</div></div>';
     }).join('');
     alertes += ((d.alertes && d.alertes.seuils) || []).map(function (t) {
       // Dépassement seulement si les offres déposées sont gagnées : encadré discret (comme sur ordinateur)

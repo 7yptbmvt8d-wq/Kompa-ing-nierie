@@ -21,7 +21,7 @@ function Est_remplirExport_(feuille, c) {
   var fr = function (x, d) { return Est_fr_(x, d === undefined ? 2 : d); };
   feuille.setName('Estimation');
   var entete = [
-    ['KOMPA INGÉNIERIE — ESTIMATION ' + String(e.phase).toUpperCase() + ' — IND ' + e.indice],
+    ['KARTES INGÉNIERIE — ESTIMATION ' + String(e.phase).toUpperCase() + ' — IND ' + e.indice],
     [c.affaire.id + (c.affaire.acheteur ? ' — ' + c.affaire.acheteur : '') + (c.affaire.objet ? ' — ' + c.affaire.objet : '')],
     ['Typologie : ' + c.typologie + ' · ' + e.nature + ' · département ' + e.departement + ' · surface de référence ' + fr(e.surface_sdp, 0) + ' m² · estimation au ratio']
   ];

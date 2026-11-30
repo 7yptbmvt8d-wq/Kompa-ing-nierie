@@ -118,10 +118,13 @@ function Qonto_synchroniser() {
       var ht = arrondi_(ttc - tva);
       var paye = inv.status === 'paid';
       var encaisse = paye ? (Number(inv.amount_paid && inv.amount_paid.value) || ttc) : 0;
+      // CA = encaissement HT : avec TVA, la part de TVA de l'encaissement est retirée
+      if (tva > 0 && ttc > 0) encaisse = encaisse * ht / ttc;
       var ref = Qonto_reference_(inv, affaires);
       var champs = {
         numero: String(inv.number || ''), date: Qonto_jour_(inv.issue_date), montant: ht,
-        date_echeance: Qonto_jour_(inv.due_date), qonto_id: String(inv.id), qonto_statut: statut, lien_facture: String(inv.invoice_url || '')
+        date_echeance: Qonto_jour_(inv.due_date), qonto_id: String(inv.id), qonto_statut: statut, lien_facture: String(inv.invoice_url || ''),
+        montant_tva: arrondi_(tva)
       };
       if (paye) { champs.date_encaissement = Qonto_jour_(inv.paid_at) || aujourdhui_(); champs.montant_encaisse = arrondi_(encaisse); }
       var f = parQonto[String(inv.id)] || parNumero[String(inv.number || '').trim().toUpperCase()];

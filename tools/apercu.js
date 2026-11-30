@@ -501,6 +501,7 @@ function assembler() {
   assert.strictEqual(A.Db_lire(A.TABLES.FACTURES).find((f) => f.numero === 'F-2026-11').id_affaire, w1);
   await p.click('.sous-nav a[href="#finances/urssaf"]');
   await p.waitForSelector('#carte-urssaf table');
+  await p.locator('#carte-tva').screenshot({ path: path.join(sortie, 'pc-tva.png') });
   const nbDeclarer = await p.locator('[data-declarer]').count();
   assert.ok(nbDeclarer >= 1, 'aucune période à déclarer');
   await p.locator('#carte-urssaf').screenshot({ path: path.join(sortie, 'pc-urssaf.png') });

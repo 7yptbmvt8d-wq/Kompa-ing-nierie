@@ -1,4 +1,4 @@
-/* Kartes Affaires — module Estimation 1.11.0 — fichier généré par tools/build.js depuis src/Est*.js. Ne pas modifier ici. */
+/* Kartes Affaires — module Estimation 1.12.0 — fichier généré par tools/build.js depuis src/Est*.js. Ne pas modifier ici. */
 
 // ════════ EstConfig.js ════════
 
@@ -15,7 +15,7 @@
  */
 
 /** Doit être égale à APP.VERSION (Code.gs) : sinon l'accueil signale une mise à jour incomplète. */
-var EST_VERSION = '1.11.0';
+var EST_VERSION = '1.12.0';
 
 /**
  * Tables du module, toutes dans le classeur EST. Mêmes conventions que le suivi :
@@ -1019,7 +1019,7 @@ function Est_remplirExport_(feuille, c) {
   var fr = function (x, d) { return Est_fr_(x, d === undefined ? 2 : d); };
   feuille.setName('Estimation');
   var entete = [
-    ['KOMPA INGÉNIERIE — ESTIMATION ' + String(e.phase).toUpperCase() + ' — IND ' + e.indice],
+    ['KARTES INGÉNIERIE — ESTIMATION ' + String(e.phase).toUpperCase() + ' — IND ' + e.indice],
     [c.affaire.id + (c.affaire.acheteur ? ' — ' + c.affaire.acheteur : '') + (c.affaire.objet ? ' — ' + c.affaire.objet : '')],
     ['Typologie : ' + c.typologie + ' · ' + e.nature + ' · département ' + e.departement + ' · surface de référence ' + fr(e.surface_sdp, 0) + ' m² · estimation au ratio']
   ];

@@ -8,7 +8,7 @@
 var APP = {
   NOM: 'Kartes Affaires',
   ENTREPRISE: 'Kartes Ingénierie',
-  VERSION: '1.11.0',
+  VERSION: '1.12.0',
   CLASSEUR: 'Kartes Affaires — données',
   DOSSIER_SAUVEGARDES: 'Kartes Affaires — sauvegardes',
   ANCIEN_NOM: 'Kompa', // nom d'avant le 22/11/2026 : fichiers et dossiers renommés par la mise à jour automatique
@@ -140,9 +140,11 @@ var TABLES = {
     prefixe: 'FA',
     colonnes: [
       'id', 'id_affaire', 'numero', 'date', 'montant', 'date_echeance',
-      'date_encaissement', 'montant_encaisse', 'tranche', 'qonto_id', 'qonto_statut', 'lien_facture', 'mode_reglement'
+      'date_encaissement', 'montant_encaisse', 'tranche', 'qonto_id', 'qonto_statut', 'lien_facture', 'mode_reglement',
+      // TVA de la facture (Qonto), 0 en franchise (30/11/2026)
+      'montant_tva'
     ],
-    nombres: ['montant', 'montant_encaisse'],
+    nombres: ['montant', 'montant_encaisse', 'montant_tva'],
     texteBrut: ['tranche', 'qonto_id', 'numero']
   },
   RELANCES: {

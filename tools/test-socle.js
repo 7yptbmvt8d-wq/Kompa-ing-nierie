@@ -2919,6 +2919,56 @@ test('surveillance : mise à jour bloquée (version GitHub plus récente depuis 
 });
 const env2Version = () => require('../package.json').version;
 
+test('TVA : franchise, alerte à 80 %, perdue au 1er janvier, due dès le dépassement du seuil majoré, factures sans TVA, mention des courriers', () => {
+  const env = creerEnvironnement({ maintenant: '2027-10-15T09:00:00' });
+  const A = env.ctx;
+  A.installer({ exercice: false });
+  const f = (numero, date, montant, tva) => A.Db_inserer(A.TABLES.FACTURES, { numero, date, montant, date_encaissement: date, montant_encaisse: montant, montant_tva: tva || 0 });
+  const quand = new Date(2027, 9, 15);
+  assert.strictEqual(brut(A.Tva_etat(quand)).etat, 'franchise');
+  assert.deepStrictEqual(brut(A.Tva_alertes_(quand)), []);
+  assert.match(A.Tva_mention_(quand), /293 B/);
+  f('F-2027-001', '2027-03-10', 20000);
+  f('F-2027-002', '2027-06-10', 11000); // 31 000 € ≥ 80 % de 37 500 €
+  let e = brut(A.Tva_etat(quand));
+  assert.deepStrictEqual([e.etat, e.ca, e.alerte, e.resteBase], ['franchise', 31000, true, 6500]);
+  assert.match(brut(A.Tva_alertes_(quand))[0], /plus que 6\s500,00\s€ avant le seuil/);
+  f('F-2027-003', '2027-09-01', 8000); // 39 000 € : base dépassée, majoré non
+  e = brut(A.Tva_etat(quand));
+  assert.deepStrictEqual([e.etat, e.depuis], ['perdue au 1er janvier', '2028-01-01']);
+  assert.match(brut(A.Tva_alertes_(quand))[0], /^Franchise de TVA perdue au 1er janvier 2028/);
+  f('F-2027-004', '2027-10-02', 5000); // 44 000 € : majoré dépassé le 02/10/2027
+  e = brut(A.Tva_etat(quand));
+  assert.deepStrictEqual([e.etat, e.depuis], ['due', '2027-10-02']);
+  assert.deepStrictEqual(e.sansTva, ['F-2027-004']); // facture du jour du dépassement émise sans TVA
+  f('F-2027-005', '2027-10-10', 1000, 200);
+  assert.deepStrictEqual(brut(A.Tva_etat(quand)).sansTva, ['F-2027-004']);
+  const al = brut(A.Tva_alertes_(quand));
+  assert.match(al[0], /^TVA due depuis le 02\/10\/2027 \(seuil majoré/);
+  assert.match(al[1], /F-2027-004/);
+  assert.strictEqual(A.Tva_mention_(quand), 'TVA en sus au taux de 20 %');
+  // Année suivante : due depuis le 1er janvier (CA 2027 au-delà du seuil de base)
+  e = brut(A.Tva_etat(new Date(2028, 1, 1)));
+  assert.deepStrictEqual([e.etat, e.depuis], ['due', '2028-01-01']);
+  // Accueil, e-mail, écran Finances
+  assert.ok(brut(A.apiAccueil()).data.alertes.tva.length >= 1);
+  assert.match(A.Email_construire(quand).html, />TVA <span/);
+  assert.strictEqual(brut(A.apiFinances()).data.tva.etat, 'due');
+});
+
+test('Qonto : facture avec TVA → encaissement HT, TVA notée', () => {
+  const inv = { id: 'qt1', number: 'F-2028-001', status: 'paid', currency: 'EUR', issue_date: '2028-02-01', due_date: '2028-03-01', paid_at: '2028-02-20',
+    total_amount: { value: '1200.00' }, vat_amount: { value: '200.00' }, amount_paid: { value: '1200.00' }, items: [] };
+  const env = creerEnvironnement({ qonto: { cle: 'k:s', factures: [inv] } });
+  const A = env.ctx;
+  A.installer({ exercice: false });
+  const r = brut(A.apiQontoConnecter('k', 's'));
+  assert.ok(r.ok, r.erreur);
+  A.Qonto_synchroniser();
+  const fa = brut(A.Db_lire(A.TABLES.FACTURES)).find((x) => x.numero === 'F-2028-001');
+  assert.deepStrictEqual([fa.montant, fa.montant_encaisse, fa.montant_tva], [1000, 1000, 200]);
+});
+
 test('fiche : chaque champ saisissable a une aide ; exemples transmis à l\'interface', () => {
   const env = creerEnvironnement();
   env.ctx.installer({ exercice: false });

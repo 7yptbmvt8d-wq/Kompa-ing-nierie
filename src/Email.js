@@ -150,6 +150,11 @@ function Email_construire(quand, depuis) {
     return '<tr><td style="padding:8px 0;border-bottom:1px solid ' + C.filet + ';color:' + C.rouille + '">' + h(t) + '</td></tr>';
   }).join('') + '<tr><td style="padding:8px 0"><a href="' + h(url) + '#previsionnel" style="color:' + C.ardoise + '">Voir le CA prévisionnel</a></td></tr>');
   if (alerteEst) corps += section('Module Estimation', 1, '<tr><td style="padding:8px 0;color:' + C.rouille + '">' + h(alerteEst) + '</td></tr>');
+  var alertesTva = [];
+  try { alertesTva = Tva_alertes_(quand); } catch (e) { alertesTva = []; }
+  if (alertesTva.length) corps += section('TVA', alertesTva.length, alertesTva.map(function (t) {
+    return '<tr><td style="padding:8px 0;border-bottom:1px solid ' + C.filet + ';color:' + C.rouille + '">' + h(t) + '</td></tr>';
+  }).join(''));
   var surveillance = [];
   try { surveillance = Surveillance_alertes_(); } catch (e) { surveillance = []; }
   if (surveillance.length) corps += section('À vérifier : fonctionnement de l\'app', surveillance.length, surveillance.map(function (s) {
@@ -188,7 +193,7 @@ function Email_construire(quand, depuis) {
     '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:' + C.brume + '"><tr><td align="center" style="padding:16px 8px">' +
     '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:680px;background:' + C.blanc + ';border-radius:12px;overflow:hidden">' +
     '<tr><td style="background:' + C.ardoise + ';padding:18px 24px;color:' + C.inverse + '">' +
-      '<div style="font-size:12px;letter-spacing:.14em;color:' + C.inverse2 + ';font-weight:600">KOMPA INGÉNIERIE</div>' +
+      '<div style="font-size:12px;letter-spacing:.14em;color:' + C.inverse2 + ';font-weight:600">KARTES INGÉNIERIE</div>' +
       '<div style="font-size:20px;font-weight:700">' + APP.NOM + ' — ' + dateTxt + '</div></td></tr>' +
     corps +
     '<tr><td style="padding:24px">' + bouton(url, 'Ouvrir ' + APP.NOM) + '</td></tr>' +
@@ -206,6 +211,7 @@ function Email_construire(quand, depuis) {
     .concat(contenu ? [] : ['Rien de nouveau depuis le dernier envoi.', bilanVeille.texte, ''])
     .concat(alertesPrev.length ? ['CA PRÉVISIONNEL : SEUIL DÉPASSÉ'].concat(alertesPrev.map(function (t) { return '- ' + t; })).concat(['']) : [])
     .concat(alerteEst ? ['MODULE ESTIMATION', '- ' + alerteEst, ''] : [])
+    .concat(alertesTva.length ? ['TVA'].concat(alertesTva.map(function (t) { return '- ' + t; })).concat(['']) : [])
     .concat(surveillance.length ? ['À VÉRIFIER : FONCTIONNEMENT DE L\'APP'].concat(surveillance.map(function (s) { return '- ' + s.texte; })).concat(['']) : [])
     .concat(['Ouvrir l\'app : ' + url]).join('\n');
 

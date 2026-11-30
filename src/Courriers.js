@@ -65,7 +65,7 @@ function Courriers_modele(idRelance) {
           'Madame, Monsieur,',
           '',
           'Malgré notre précédente relance, la facture n° ' + (f.numero || '[n°]') + ' du ' + j(f.date) + ', d\'un montant de ' + e(f.montant) +
-            ' HT (TVA non applicable, art. 293 B du CGI), relative à la mission ' + consultation + ', reste impayée ' + retard.jours +
+            ' HT (' + Tva_mention_() + '), relative à la mission ' + consultation + ', reste impayée ' + retard.jours +
             ' jours après son échéance du ' + j(f.date_echeance) + '.',
           '',
           'Nous vous mettons en demeure de procéder à son règlement sous quinze jours à compter de la réception du présent courrier.',
@@ -85,7 +85,7 @@ function Courriers_modele(idRelance) {
         'Madame, Monsieur,',
         '',
         'Sauf erreur de notre part, la facture n° ' + (f.numero || '[n°]') + ' du ' + j(f.date) + ', d\'un montant de ' + e(f.montant) +
-          ' HT (TVA non applicable, art. 293 B du CGI), relative à la mission ' + consultation + ', n\'a pas encore été réglée.',
+          ' HT (' + Tva_mention_() + '), relative à la mission ' + consultation + ', n\'a pas encore été réglée.',
         '',
         'Le délai global de paiement de 30 jours (article R. 2192-10 du code de la commande publique) est échu depuis le ' + j(f.date_echeance) +
           '. Nous vous remercions de bien vouloir procéder à son règlement dans les meilleurs délais.',
@@ -102,7 +102,7 @@ function Courriers_modele(idRelance) {
         'Madame, Monsieur,',
         '',
         'Nous avons déposé ce jour sur Chorus Pro la facture n° ' + (f.numero || '[n°]') + ', d\'un montant de ' + e(f.montant) +
-          ' HT (TVA non applicable, art. 293 B du CGI), au titre de la mission ' + consultation + '.',
+          ' HT (' + Tva_mention_() + '), au titre de la mission ' + consultation + '.',
         '',
         'Nous restons à votre disposition pour tout complément.',
         '',
