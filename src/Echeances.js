@@ -98,6 +98,17 @@ function Echeances_calculer(debut, fin, quand) {
     }
   });
 
+  // Accord-cadre à marchés subséquents : remise de chaque subséquent à remettre
+  Affaires_lister().forEach(function (a) {
+    if (String(a.statut) !== 'Gagnée' || !AC_estMS_(a)) return;
+    AC_subsequents(a.id).forEach(function (m) {
+      if (m.statut !== 'à remettre' || !m.date_limite) return;
+      var d = date_(m.date_limite), j = ecartJours_(d, auj);
+      ajouter(d, 'Remise', 'Remise ' + m.numero + ' — ' + m.objet + (m.heure_limite ? ' avant ' + m.heure_limite : ''), a,
+        { alerte: alertesRemise.indexOf(j) >= 0 || (j >= 0 && j <= 1), heure: m.heure_limite, ms: m.numero, piecesMs: m.pieces });
+    });
+  });
+
   // Accord-cadre gagné : reconduction (2 mois avant la fin de la période en cours) et fin de l'accord-cadre
   Affaires_lister().forEach(function (a) {
     if (String(a.statut) !== 'Gagnée' || !AC_est_(a)) return;

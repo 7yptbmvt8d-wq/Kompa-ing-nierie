@@ -104,7 +104,7 @@ var FICHE_BLOCS = [
     ['date_decision', 'Date de décision', 'date']
   ] },
   { id: 'offre', titre: 'Chiffrage', champs: [
-    ['type_marche', 'Type de marché', 'choix:Marché ordinaire|Accord-cadre à bons de commande'],
+    ['type_marche', 'Type de marché', 'choix:Marché ordinaire|Accord-cadre à bons de commande|Accord-cadre à marchés subséquents'],
     ['tranches', 'Tranches', 'long'],
     ['jours_par_tranche', 'Jours par tranche', 'long'],
     ['prix_jour', 'Prix par jour HT (€)', 'euros'],
@@ -184,7 +184,7 @@ var AIDES_CHAMPS = {
   prix_jour: ['Votre prix de journée HT. Le montant HT se calcule tout seul avec les jours par tranche.', '400'],
   montant_ht: ['Calculé automatiquement : total des jours par tranche × prix par jour. Vous pouvez le corriger (prix arrondi, frais en sus) : c\'est le prix inscrit à l\'acte d\'engagement.', '13200'],
   repartition_ca: ['Pour le CA prévisionnel : année d\'encaissement prévue et montant HT, une ligne par année ; « reste » pour le solde. Sans répartition, tout le reste à encaisser compte sur l\'année en cours.', '2027 : 10000\n2028 : reste'],
-  type_marche: ['Marché ordinaire (tranches, prix global) ou accord-cadre à bons de commande (bordereau des prix unitaires, BPU). Voir l\'acte d\'engagement ou le CCAP.'],
+  type_marche: ['Marché ordinaire (tranches, prix global), accord-cadre à bons de commande (bordereau des prix unitaires, BPU) ou accord-cadre à marchés subséquents (chaque mission remise en concurrence entre les titulaires). Voir l\'acte d\'engagement ou le CCAP.'],
   ac_duree_mois: ['Durée d\'une période de l\'accord-cadre, en mois (CCAP).', '12'],
   ac_reconductions: ['Nombre de reconductions possibles (« reconductible 3 fois » = 3).', '3'],
   ac_minimum: ['Montant minimum HT par période, s\'il existe (sinon laisser vide).', '5000'],

@@ -19,7 +19,7 @@ test('installer() crée le classeur, les 11 onglets et supprime la feuille par d
   const ss = Object.values(env.classeurs)[0];
   assert.strictEqual(ss.getName(), 'Kartes Affaires — données');
   const noms = ss.getSheets().map((f) => f.getName());
-  assert.deepStrictEqual(noms, ['Avis', 'Affaires', 'Historique', 'Pièces de l\'offre', 'Livrables', 'BPU', 'Bons de commande', 'Critères', 'Factures', 'Relances', 'Acheteurs', 'Paramètres', 'Déclarations', 'Avis écartés', 'Journal moteur', 'Avis archivés']);
+  assert.deepStrictEqual(noms, ['Avis', 'Affaires', 'Historique', 'Pièces de l\'offre', 'Livrables', 'BPU', 'Bons de commande', 'Critères', 'Factures', 'Relances', 'Acheteurs', 'Paramètres', 'Déclarations', 'Marchés subséquents', 'Avis écartés', 'Journal moteur', 'Avis archivés']);
   assert.ok(rapport.parametresAjoutes > 40);
   assert.deepStrictEqual(brut(rapport.declencheurs), ['sauvegardeHebdo', 'collecteQuotidienne', 'envoyerEmailMatin', 'estIndicesMensuel']);
 });
@@ -457,7 +457,7 @@ test('apiEtat renvoie l\'état du classeur, sérialisable', () => {
   env.ctx.installer({ exercice: false });
   const r = env.ctx.apiEtat();
   assert.ok(r.ok, r.erreur);
-  assert.strictEqual(r.data.onglets.length, 28); // 16 onglets du suivi + 12 du module Estimation
+  assert.strictEqual(r.data.onglets.length, 29); // 17 onglets du suivi + 12 du module Estimation
   assert.ok(r.data.onglets.every((o) => o.present));
   assert.strictEqual(r.data.onglets.find((o) => o.nom === 'Paramètres').lignes, env.ctx.PARAMETRES_DEFAUT.length);
 });
@@ -985,7 +985,7 @@ test('estimation (étape 1) : écran Estimation et onglet de la fiche affaire', 
   assert.strictEqual(acc.estimations[0].acheteur, 'Commune de Digne-les-Bains');
   assert.strictEqual(A.apiEstAffaire(id).data.length, 1);
   assert.strictEqual(A.apiEstAffaire('KI-2099-999').data.length, 0);
-  assert.strictEqual(A.apiEtat().data.onglets.length, 16 + 12);
+  assert.strictEqual(A.apiEtat().data.onglets.length, 17 + 12);
 });
 
 // ——— Module Estimation, étapes 4 à 6 : bibliothèque, estimation au ratio, export ———
@@ -2643,7 +2643,7 @@ test('fluidité : l\'accueil en un seul appel', () => {
   assert.ok(r.ok, r.erreur);
   assert.deepStrictEqual(Object.keys(r.data).sort(), ['alertes', 'ca', 'etat', 'fiscal', 'previsionnel', 'suivi', 'tableau']);
   assert.strictEqual(r.data.etat.onglets, undefined); // accueil : état léger, les onglets ne sont pas relus
-  assert.strictEqual(brut(env.ctx.apiEtat()).data.onglets.length, 28); // 16 onglets du suivi + 12 du module Estimation
+  assert.strictEqual(brut(env.ctx.apiEtat()).data.onglets.length, 29); // 17 onglets du suivi + 12 du module Estimation
 });
 
 test('fluidité : relances recalculées après un changement de statut, pas à la lecture', () => {
@@ -3010,6 +3010,57 @@ test('téléphone : avis à trier dans l\'accueil (nouveaux, non échus, meilleu
   assert.strictEqual(v.total, 3);
   assert.deepStrictEqual(v.avis.map((a) => a.acheteur), ['Commune b', 'Commune f', 'Commune a']);
   assert.strictEqual(v.avis[0].lien, 'https://www.boamp.fr/b');
+});
+
+test('accord-cadre à marchés subséquents : consultation reçue, remise (échéancier, e-mail), résultat, gagné = tranche facturable, Qonto, potentiel', () => {
+  const env = creerEnvironnement({ maintenant: '2027-03-10T09:00:00' });
+  const A = env.ctx;
+  A.installer({ exercice: false });
+  const id = A.Affaires_creer({ acheteur: 'Département des Alpes', objet: 'AC AMO bâtiments' }, { date: '2027-01-05' }).id;
+  A.Affaires_maj(id, { type_marche: 'Accord-cadre à marchés subséquents', ac_duree_mois: 12, ac_reconductions: 3, ac_titulaires: 3 });
+  A.Affaires_changerStatut(id, 'Go', {}, { date: '2027-01-06' });
+  A.Affaires_changerStatut(id, 'Déposée', { montant_ht: 1, jours_reponse: 2, date_depot: '2027-01-20' }, { date: '2027-01-20' });
+  A.Affaires_changerStatut(id, 'Gagnée', { date_notification: '2027-03-01', montant_notifie: 1 }, { date: '2027-03-01' });
+  const ok = (r) => { assert.ok(r.ok, r.erreur); return brut(r.data); };
+  // Consultation reçue
+  let f = ok(A.apiMsAjouter(id, { objet: 'Programme — maison de santé', date_limite: '2027-03-12', heure_limite: '12h', pieces: 'Note méthodologique, prix' }));
+  let ms = f.accordCadre.subsequents.liste;
+  assert.deepStrictEqual([ms[0].numero, ms[0].statut, ms[0].heure_limite], ['MS-01', 'à remettre', '12:00']);
+  assert.strictEqual(f.accordCadre.prochainNumero, 'MS-02');
+  assert.match(brut(A.apiMsAjouter(id, { numero: 'ms-01', objet: 'x' })).erreur, /existe déjà/);
+  assert.match(brut(A.apiMsAjouter(id, { objet: '' })).erreur, /Objet/);
+  // Échéancier et e-mail du matin : remise J-2
+  const ech = brut(A.Echeances_calculer(new Date(2027, 2, 10), new Date(2027, 2, 20), new Date(2027, 2, 10))).filter((e) => e.type === 'Remise');
+  assert.strictEqual(ech.length, 1);
+  assert.match(ech[0].libelle, /^Remise MS-01 — Programme — maison de santé avant 12:00/);
+  assert.match(A.Email_construire(new Date(2027, 2, 10)).html, /marché subséquent — pièces : Note méthodologique, prix/);
+  // Offre remise : potentiel pondéré (pas encore de résultat → chance générale 30 %)
+  const id1 = ms[0].id;
+  ok(A.apiMsMaj(id, id1, { statut: 'remis', montant_offre: 12000 }));
+  assert.deepStrictEqual(brut(A.AC_potentiel_(A.Affaires_get_(id), new Date(2027, 2, 10))), { 2027: 3600 });
+  // Gagné : tranche MS-01 du planning, facturable, rattachement Qonto
+  assert.match(brut(A.apiMsMaj(id, id1, { statut: 'gagné' })).erreur || '', /^$/);
+  f = ok(A.apiMsMaj(id, id1, { statut: 'gagné', montant_notifie: 11500, date_notification: '2027-03-25', date_fin: '2027-06-30' }));
+  assert.deepStrictEqual(f.planning.lignes.map((l) => [l.tranche, l.montant]), [['MS-01', 11500]]);
+  assert.strictEqual(f.accordCadre.subsequents.stats.gagnes, 1);
+  assert.strictEqual(f.accordCadre.subsequents.stats.montantGagne, 11500);
+  const affaires = {}; A.Affaires_lister().forEach((a) => { affaires[a.id] = a; });
+  assert.deepStrictEqual(brut(A.Qonto_reference_({ purchase_order: id + ' MS-01' }, affaires)), { id_affaire: id, tranche: 'MS-01' });
+  A.Planning_facturer(id, 'MS-01', { numero: 'F-2027-010', date: '2027-06-30', montant: 11500 });
+  assert.match(brut(A.apiMsSupprimer(id, id1)).erreur, /déjà facturé/);
+  // Perdu : rang et prix retenu ; statistiques
+  const id2 = ok(A.apiMsAjouter(id, { objet: 'Faisabilité — gymnase', date_limite: '2027-04-10' })).accordCadre.subsequents.liste.find((m) => m.numero === 'MS-02').id;
+  f = ok(A.apiMsMaj(id, id2, { statut: 'perdu', montant_offre: 9800, rang: 2, prix_retenu: 8700 }));
+  const st = f.accordCadre.subsequents.stats;
+  assert.deepStrictEqual([st.consultations, st.gagnes, st.juges, st.taux, st.facture], [2, 1, 2, 0.5, 11500]);
+  assert.match(A.Affaires_get_(id).notes, /MS-02 : perdu \(rang 2\), titulaire retenu à 8\s700,00\s€/);
+  // Prévisionnel : MS-01 certain
+  const p = brut(A.Previsionnel_ca(new Date(2027, 2, 10)));
+  assert.strictEqual(p.affaires.find((x) => x.id === id).base, 11500);
+  // Bon de commande refusé sur ce type ; subséquent refusé sur un accord-cadre à bons de commande
+  const id3 = A.Affaires_creer({ acheteur: 'X', objet: 'AC BC' }).id;
+  A.Affaires_maj(id3, { type_marche: 'Accord-cadre à bons de commande' });
+  assert.match(brut(A.apiMsAjouter(id3, { objet: 'y' })).erreur, /pas un accord-cadre à marchés subséquents/);
 });
 
 test('fiche : chaque champ saisissable a une aide ; exemples transmis à l\'interface', () => {

@@ -460,6 +460,47 @@ function assembler() {
     await p.screenshot({ path: path.join(sortie, 'pc-ac-periodes.png'), fullPage: true });
   }
 
+  // ——— Accord-cadre à marchés subséquents : consultation reçue, offre remise, résultat gagné ———
+  {
+    const acm = A.Affaires_creer({ acheteur: 'Département des Alpes-de-Haute-Provence', departement: '04', objet: 'Accord-cadre multi-attributaire d\'AMO pour les bâtiments départementaux' }, { date: '2026-09-01' }).id;
+    A.Affaires_maj(acm, { type_marche: 'Accord-cadre à marchés subséquents', ac_duree_mois: 12, ac_reconductions: 3, ac_titulaires: 3, ac_maximum: 50000 });
+    A.Affaires_changerStatut(acm, 'Go', {}, { date: '2026-09-05' });
+    A.Affaires_changerStatut(acm, 'Déposée', { montant_ht: 1, jours_reponse: 2, date_depot: '2026-09-20' }, { date: '2026-09-20' });
+    A.Affaires_changerStatut(acm, 'Gagnée', { date_notification: '2026-10-01', montant_notifie: 1 }, { date: '2026-10-01' });
+    A.AC_msAjouter(acm, { objet: 'Programme — maison de santé de Forcalquier', date_reception: '2026-10-05', date_limite: '2026-10-20', heure_limite: '12:00' });
+    A.AC_msMaj(acm, A.AC_subsequents(acm)[0].id, { statut: 'gagné', montant_offre: 12000, montant_notifie: 12000, date_notification: '2026-11-02', date_fin: '2027-02-26' });
+    A.AC_msAjouter(acm, { objet: 'Faisabilité — réhabilitation du gymnase de Digne', date_reception: '2026-10-20', date_limite: '2026-11-06' });
+    A.AC_msMaj(acm, A.AC_subsequents(acm).find((m) => m.numero === 'MS-02').id, { statut: 'perdu', montant_offre: 9800, rang: 2, prix_retenu: 8750 });
+    await p.evaluate((id) => { window.KA.viderMemoire(); window.KA.afficher('affaire/' + id, true); }, acm);
+    await p.waitForSelector('.fiche-tete');
+    await p.click('[data-volet="mission"]');
+    await p.click('[data-sous="planning"]');
+    await p.waitForSelector('#subsequents');
+    await p.click('[data-ms-ajouter]');
+    await p.waitForSelector('dialog.dialogue[open] #ms-objet');
+    await p.fill('dialog.dialogue[open] #ms-objet', 'Programmation — extension de l\'école de Manosque');
+    await p.fill('dialog.dialogue[open] #ms-limite', '2026-12-04');
+    await p.fill('dialog.dialogue[open] #ms-heure', '12h');
+    await p.fill('dialog.dialogue[open] #ms-pieces', 'Note méthodologique (2 p.), décomposition du prix');
+    await p.screenshot({ path: path.join(sortie, 'pc-ms-consultation.png') });
+    await p.click('dialog.dialogue[open] button[type=submit]');
+    await p.waitForFunction(() => document.querySelectorAll('#subsequents tbody tr').length === 3);
+    assert.strictEqual(A.AC_subsequents(acm)[0].numero, 'MS-03');
+    // Offre remise puis résultat gagné → tranche MS-03 au planning
+    await p.click('#subsequents [data-ms-remis]');
+    await p.fill('dialog.dialogue[open] #msr-offre', '15400');
+    await p.click('dialog.dialogue[open] button[type=submit]');
+    await p.waitForSelector('#subsequents [data-ms-resultat]');
+    await p.screenshot({ path: path.join(sortie, 'pc-ms-liste.png'), fullPage: true });
+    await p.click('#subsequents [data-ms-resultat]');
+    await p.selectOption('dialog.dialogue[open] #msx-statut', 'gagné');
+    await p.click('dialog.dialogue[open] button[type=submit]');
+    await p.waitForSelector('.tranche-carte[data-tranche="MS-03"]');
+    assert.strictEqual(A.AC_bons(acm).length, 2);
+    assert.strictEqual(await p.locator('[data-bc-ajouter]').count(), 0);
+    await p.screenshot({ path: path.join(sortie, 'pc-ms-gagne.png'), fullPage: true });
+  }
+
   // ——— Finances : vue d'ensemble, encaissements (une ligne de temps), URSSAF et CFE ———
   await p.click('nav a[href="#finances"]');
   await p.waitForSelector('#carte-ca table');

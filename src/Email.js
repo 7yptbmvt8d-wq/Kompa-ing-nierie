@@ -72,7 +72,7 @@ function Email_construire(quand, depuis) {
   // Remises imminentes (J-3 à J0) : encadré rouge en tête de l'e-mail et dans l'objet.
   var remises = echeances.filter(function (e) { return e.type === 'Remise' && e.jours >= 0 && e.jours <= 3; })
     .sort(function (x, y) { return x.jours - y.jours; })
-    .map(function (e) { return Object.assign({ pieces: PiecesOffre_resume_(PiecesOffre_lister(e.id_affaire)) }, e); });
+    .map(function (e) { return Object.assign({ pieces: e.ms ? { total: 0, pretes: 0, ms: e.piecesMs || '' } : PiecesOffre_resume_(PiecesOffre_lister(e.id_affaire)) }, e); });
 
   var C = COULEURS_EMAIL;
   var h = function (s) { return String(s === null || s === undefined ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); };
@@ -107,6 +107,7 @@ function Email_construire(quand, depuis) {
 
   var quandRemise = function (j) { return j === 0 ? 'aujourd\'hui' : j === 1 ? 'demain' : 'dans ' + j + ' jours'; };
   var etatPieces = function (p) {
+    if (p.ms !== undefined) return 'marché subséquent' + (p.ms ? ' — pièces : ' + p.ms : '');
     if (!p.total) return 'liste des pièces non renseignée (fiche › Offre)';
     var reste = p.total - p.pretes;
     return p.pretes + ' pièce' + (p.pretes > 1 ? 's' : '') + ' prête' + (p.pretes > 1 ? 's' : '') + ' sur ' + p.total + (reste ? ' — ' + reste + ' à finir' : ' — tout est prêt');

@@ -14,6 +14,126 @@ var TYPE_MARCHE_ORDINAIRE = 'Marché ordinaire';
 
 function AC_est_(a) { return /accord/i.test(String((a && a.type_marche) || '')); }
 
+/** Accord-cadre à marchés subséquents (chaque mission remise en concurrence entre les titulaires). */
+function AC_estMS_(a) { return AC_est_(a) && /subs[ée]quent/i.test(String(a.type_marche || '')); }
+
+// ——— Marchés subséquents (30/11/2026) ———
+// Un subséquent gagné se comporte comme un bon de commande (AC_bons) : tranche du planning, facture, Qonto « KI-… MS-01 ».
+
+var MS_STATUTS = ['à remettre', 'remis', 'gagné', 'perdu', 'sans suite'];
+
+function AC_subsequents(idAffaire) {
+  var iso = function (v) { var d = date_(v); return d ? jourIso_(d) : ''; };
+  return Db_lire(TABLES.SUBSEQUENTS)
+    .filter(function (m) { return String(m.id_affaire) === String(idAffaire); })
+    .map(function (m) {
+      return { id: String(m.id), numero: String(m.numero || ''), code: Planning_codeTranche_(m.numero), objet: String(m.objet || ''),
+        date_reception: iso(m.date_reception), date_limite: iso(m.date_limite), heure_limite: String(m.heure_limite || ''), pieces: String(m.pieces || ''),
+        montant_offre: arrondi_(montant_(m.montant_offre)), statut: MS_STATUTS.indexOf(String(m.statut)) >= 0 ? String(m.statut) : 'à remettre',
+        date_notification: iso(m.date_notification), montant_notifie: arrondi_(montant_(m.montant_notifie)), date_fin: iso(m.date_fin),
+        rang: Number(m.rang) || null, prix_retenu: arrondi_(montant_(m.prix_retenu)), commentaire: String(m.commentaire || '') };
+    })
+    .sort(function (x, y) { return y.numero.localeCompare(x.numero, 'fr', { numeric: true }); });
+}
+
+function AC_prochainNumeroMS_(idAffaire) {
+  var max = 0;
+  AC_subsequents(idAffaire).forEach(function (m) { var n = Number((m.numero.match(/(\d+)\s*$/) || [])[1]); if (n > max) max = n; });
+  var n = max + 1;
+  return 'MS-' + (n < 10 ? '0' : '') + n;
+}
+
+/** Statistiques des subséquents d'un accord-cadre. */
+function AC_statsMS_(liste, idAffaire) {
+  var gagnes = liste.filter(function (m) { return m.statut === 'gagné'; }), perdus = liste.filter(function (m) { return m.statut === 'perdu'; });
+  var codes = {};
+  gagnes.forEach(function (m) { codes[m.code] = true; });
+  var facture = Db_lire(TABLES.FACTURES).filter(function (f) {
+    return String(f.id_affaire) === String(idAffaire) && codes[Planning_codeTranche_(f.tranche)] && f.qonto_statut !== 'annulée';
+  }).reduce(function (s, f) { return s + montant_(f.montant); }, 0);
+  return {
+    consultations: liste.length, enCours: liste.filter(function (m) { return m.statut === 'à remettre' || m.statut === 'remis'; }).length,
+    gagnes: gagnes.length, juges: gagnes.length + perdus.length,
+    taux: gagnes.length + perdus.length ? gagnes.length / (gagnes.length + perdus.length) : null,
+    montantGagne: arrondi_(gagnes.reduce(function (s, m) { return s + (m.montant_notifie || m.montant_offre); }, 0)),
+    facture: arrondi_(facture)
+  };
+}
+
+function AC_msValider_(idAffaire, champs, idExclu) {
+  var a = Affaires_get_(idAffaire);
+  if (!AC_estMS_(a)) throw new Error('Cette affaire n\'est pas un accord-cadre à marchés subséquents (Appel d\'offres › Offre › Type de marché).');
+  var numero = String(champs.numero || '').trim() || AC_prochainNumeroMS_(idAffaire);
+  var code = Planning_codeTranche_(numero);
+  if (AC_subsequents(idAffaire).some(function (m) { return m.code === code && m.id !== idExclu; })) throw new Error('Le marché subséquent « ' + numero + ' » existe déjà.');
+  if (!String(champs.objet || '').trim()) throw new Error('Objet du marché subséquent obligatoire.');
+  var dateOuVide = function (v, lib) {
+    if (!String(v || '').trim()) return '';
+    var d = date_(v); if (!d) throw new Error(lib + ' : date attendue.');
+    return d;
+  };
+  var statut = String(champs.statut || 'à remettre');
+  if (MS_STATUTS.indexOf(statut) < 0) throw new Error('État inconnu : ' + statut);
+  var offre = String(champs.montant_offre === undefined ? '' : champs.montant_offre).trim() ? arrondi_(AC_nombre_(champs.montant_offre, 'Montant de l\'offre')) : '';
+  var notifie = String(champs.montant_notifie === undefined ? '' : champs.montant_notifie).trim() ? arrondi_(AC_nombre_(champs.montant_notifie, 'Montant notifié')) : '';
+  if (statut === 'gagné' && !(notifie > 0) && !(offre > 0)) throw new Error('Marché subséquent gagné : indiquez le montant notifié (ou celui de l\'offre).');
+  var heure = String(champs.heure_limite || '').trim();
+  if (heure) heure = Affaires_heure_(heure);
+  return {
+    id_affaire: a.id, numero: numero.slice(0, 12), objet: String(champs.objet).trim().slice(0, 250),
+    date_reception: dateOuVide(champs.date_reception, 'Date de réception') || aujourdhui_(),
+    date_limite: dateOuVide(champs.date_limite, 'Date limite de remise'), heure_limite: heure, pieces: String(champs.pieces || '').trim().slice(0, 400),
+    montant_offre: offre, statut: statut,
+    date_notification: dateOuVide(champs.date_notification, 'Date de notification') || (statut === 'gagné' ? aujourdhui_() : ''),
+    montant_notifie: notifie, date_fin: dateOuVide(champs.date_fin, 'Fin d\'exécution'),
+    rang: String(champs.rang || '').trim() ? Math.max(1, Math.floor(AC_nombre_(champs.rang, 'Rang'))) : '',
+    prix_retenu: String(champs.prix_retenu || '').trim() ? arrondi_(AC_nombre_(champs.prix_retenu, 'Prix du titulaire retenu')) : '',
+    commentaire: String(champs.commentaire || '').trim().slice(0, 400)
+  };
+}
+
+function AC_msAjouter(idAffaire, champs) {
+  var m = Db_inserer(TABLES.SUBSEQUENTS, AC_msValider_(idAffaire, champs || {}, ''));
+  var dl = date_(m.date_limite);
+  Affaires_ajouterNote(idAffaire, 'Marché subséquent ' + m.numero + ' reçu : ' + m.objet + (dl ? ' — remise le ' + Utilities.formatDate(dl, APP.FUSEAU, 'dd/MM/yyyy') + (m.heure_limite ? ' avant ' + m.heure_limite : '') : ''));
+  return m;
+}
+
+function AC_msMaj(idAffaire, idMs, champs) {
+  var actuel = AC_subsequents(idAffaire).filter(function (m) { return m.id === String(idMs); })[0];
+  if (!actuel) throw new Error('Marché subséquent introuvable.');
+  var fusion = Object.assign({}, actuel, champs || {});
+  ['montant_offre', 'montant_notifie', 'prix_retenu'].forEach(function (k) { if (fusion[k] === 0) fusion[k] = ''; });
+  if (fusion.rang === null) fusion.rang = '';
+  var v = AC_msValider_(idAffaire, fusion, String(idMs));
+  var m = Db_maj(TABLES.SUBSEQUENTS, idMs, v);
+  if (champs && champs.statut && champs.statut !== actuel.statut) {
+    var lib = { 'remis': 'offre remise' + (v.montant_offre ? ' (' + Courriers_euros_(v.montant_offre) + ' HT)' : ''),
+      'gagné': 'gagné — ' + Courriers_euros_(v.montant_notifie || v.montant_offre) + ' HT : tranche ' + v.numero + ' au planning',
+      'perdu': 'perdu' + (v.rang ? ' (rang ' + v.rang + ')' : '') + (v.prix_retenu ? ', titulaire retenu à ' + Courriers_euros_(v.prix_retenu) : ''),
+      'sans suite': 'sans suite', 'à remettre': 'offre à remettre' }[champs.statut];
+    Affaires_ajouterNote(idAffaire, 'Marché subséquent ' + v.numero + ' : ' + lib);
+  }
+  return m;
+}
+
+/** Supprime un subséquent tant qu'il n'est pas facturé. */
+function AC_msSupprimer(idAffaire, idMs) {
+  var m = AC_subsequents(idAffaire).filter(function (x) { return x.id === String(idMs); })[0];
+  if (!m) throw new Error('Marché subséquent introuvable.');
+  var facture = Db_lire(TABLES.FACTURES).some(function (f) { return String(f.id_affaire) === String(idAffaire) && Planning_codeTranche_(f.tranche) === m.code && f.qonto_statut !== 'annulée'; });
+  if (facture) throw new Error('Le marché subséquent ' + m.numero + ' est déjà facturé : il ne peut plus être supprimé.');
+  Db_supprimerSi(TABLES.SUBSEQUENTS, function (x) { return String(x.id) === String(idMs); });
+  Affaires_ajouterNote(idAffaire, 'Marché subséquent ' + m.numero + ' supprimé');
+  return true;
+}
+
+/** Chance de gain d'un subséquent remis : taux sur cet accord-cadre dès 3 résultats, sinon chance de gain générale. */
+function AC_chanceMS_(stats, quand) {
+  if (stats.juges >= 3 && stats.taux !== null) return stats.taux;
+  return Previsionnel_chance_(quand).taux;
+}
+
 // ——— BPU ———
 
 function AC_bpu(idAffaire) {
@@ -388,6 +508,15 @@ function AC_lignesBon_(texte) {
 }
 
 function AC_bons(idAffaire) {
+  var a = null;
+  try { a = Affaires_get_(idAffaire); } catch (e) { a = null; }
+  if (a && AC_estMS_(a)) {
+    // Marchés subséquents gagnés = « bons » : même planning, même facturation, même rattachement Qonto
+    return AC_subsequents(idAffaire).filter(function (m) { return m.statut === 'gagné'; }).reverse().map(function (m) {
+      return { id: m.id, numero: m.numero, code: m.code, date: m.date_notification || m.date_limite || m.date_reception, date_delai: m.date_fin,
+        objet: m.objet, montant: m.montant_notifie || m.montant_offre, lignes: [], commentaire: m.commentaire, ms: true };
+    });
+  }
   return Db_lire(TABLES.BONS_COMMANDE)
     .filter(function (b) { return String(b.id_affaire) === String(idAffaire); })
     .map(function (b) {
@@ -491,7 +620,8 @@ function AC_synthese(idAffaire, quand) {
     commandePeriode: commandePeriode, commandeTotal: commandeTotal,
     depasse: periodes.some(function (p) { return p.depasse; }) || !!(maximum && !per.periodes.length && commandeTotal > maximum + 0.005),
     minimumAtteint: !minimum || commandePeriode + 0.005 >= minimum,
-    prochainNumero: AC_prochainNumero_(idAffaire)
+    prochainNumero: AC_estMS_(a) ? AC_prochainNumeroMS_(idAffaire) : AC_prochainNumero_(idAffaire),
+    subsequents: AC_estMS_(a) ? (function () { var l = AC_subsequents(idAffaire); return { liste: l, stats: AC_statsMS_(l, idAffaire) }; })() : null
   };
 }
 
@@ -523,6 +653,15 @@ function AC_dqeParPeriode_(a) {
 function AC_potentiel_(a, quand) {
   var auj = aujourdhui_(quand), anCourant = auj.getFullYear();
   if (!AC_est_(a)) return {};
+  if (AC_estMS_(a) && String(a.statut) === 'Gagnée' && a.id) {
+    // Titulaire : seuls les subséquents remis sont du potentiel (offre × chance de gain), sur l'année de la remise
+    var liste = AC_subsequents(a.id), chance = AC_chanceMS_(AC_statsMS_(liste, a.id), auj), pot = {};
+    liste.filter(function (m) { return m.statut === 'remis' && m.montant_offre > 0; }).forEach(function (m) {
+      var an = Math.max(Number(String(m.date_limite || jourIso_(auj)).slice(0, 4)), anCourant);
+      pot[an] = arrondi_((pot[an] || 0) + m.montant_offre * chance);
+    });
+    return pot;
+  }
   var aEst = a;
   if (!date_(a.ac_debut) && !date_(a.date_notification)) {
     var depart = date_(a.date_limite_remise) || auj;

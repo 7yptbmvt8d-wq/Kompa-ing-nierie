@@ -375,7 +375,7 @@
       if (lr.prochain.date) ech = ['Livrable', lr.prochain.date];
     }
     var p = f.planning;
-    if (EN_MISSION.indexOf(s) >= 0 && f.accordCadre) avancement = ['Encaissé', K.euros(f.totaux.encaisse) + ' <span class="jours">/ ' + K.euros(f.accordCadre.commandeTotal) + ' commandés</span>'];
+    if (EN_MISSION.indexOf(s) >= 0 && f.accordCadre) avancement = ['Encaissé', K.euros(f.totaux.encaisse) + ' <span class="jours">/ ' + K.euros(f.accordCadre.commandeTotal) + (f.accordCadre.subsequents ? ' gagnés en subséquents' : ' commandés') + '</span>'];
     else if (EN_MISSION.indexOf(s) >= 0) avancement = ['Encaissé', K.euros(f.totaux.encaisse) + ' <span class="jours">/ ' + K.euros(a.montant_notifie || a.montant_ht || 0) + '</span>' +
       (p && p.montantOptionnel ? ' <span class="jours">dont ' + K.euros(p.montantOptionnel) + ' en option</span>' : '')];
     else if (s === 'Déposée' || s === 'Perdue' || s === 'Sans suite') avancement = ['Offre', a.montant_ht ? K.euros(a.montant_ht) + ' HT' : '—'];
@@ -803,9 +803,113 @@
         (s.depasse ? '<span class="statut statut--ko">maximum dépassé</span>' : '') + '</div>' +
       (max ? '<div class="jauge-ac" role="img" aria-label="Commandé ' + K.euros(cmd) + ' sur un maximum de ' + K.euros(max) + '"><span class="jauge-ac__cmd" style="width:' + pct(cmd) + '%"></span>' +
         (s.minimum ? '<span class="jauge-ac__min" style="left:' + pct(s.minimum) + '%"></span>' : '') + '</div>' : '') +
-      '<p class="legende">Commandé sur la période <strong class="mono">' + K.euros(cmd) + '</strong>' + (max ? ' sur un maximum de <span class="mono">' + K.euros(max) + '</span>' : '') +
+      '<p class="legende">' + (s.subsequents ? 'Gagné en subséquents sur la période' : 'Commandé sur la période') + ' <strong class="mono">' + K.euros(cmd) + '</strong>' + (max ? ' sur un maximum de <span class="mono">' + K.euros(max) + '</span>' : '') +
         (s.minimum ? ' (minimum ' + K.euros(s.minimum) + (s.minimumAtteint ? ' atteint' : ' non atteint') + ')' : '') +
-        ' · total commandé <span class="mono">' + K.euros(s.commandeTotal) + '</span> · encaissé <span class="mono">' + K.euros(enc) + '</span></p></div>';
+        ' · total ' + (s.subsequents ? 'gagné' : 'commandé') + ' <span class="mono">' + K.euros(s.commandeTotal) + '</span> · encaissé <span class="mono">' + K.euros(enc) + '</span></p></div>';
+  }
+
+  // ——— Accord-cadre à marchés subséquents ———
+  var ETATS_MS = { 'à remettre': 'statut--alerte', 'remis': 'statut--encours', 'gagné': 'statut--ok', 'perdu': 'statut--ko', 'sans suite': 'statut--neutre' };
+  function blocSubsequents(f) {
+    var ms = f.accordCadre.subsequents, st = ms.stats, a = f.affaire, gagnee = a.statut === 'Gagnée';
+    var tuile = function (lib, val, det) { return '<div class="ms-tuile"><div class="legende">' + lib + '</div><div class="ms-tuile__val mono">' + val + '</div><div class="legende">' + det + '</div></div>'; };
+    var lignes = ms.liste.map(function (m) {
+      var j = m.date_limite ? Math.round((new Date(m.date_limite + 'T00:00:00') - new Date(aujourdhuiIso() + 'T00:00:00')) / 86400000) : null;
+      var remise = m.date_limite ? '<span class="mono">' + jour(m.date_limite) + '</span>' + (m.heure_limite ? '<div class="legende">avant ' + esc(m.heure_limite) + (m.statut === 'à remettre' && j !== null && j >= 0 ? ' · J-' + j : '') + '</div>'
+        : (m.statut === 'à remettre' && j !== null && j >= 0 ? '<div class="legende">J-' + j + '</div>' : '')) : '<span class="vide">—</span>';
+      var detail = m.statut === 'gagné' ? 'notifié le ' + jour(m.date_notification) + (m.date_fin ? ' · fin ' + jour(m.date_fin) : '') + ' · ' + K.euros(m.montant_notifie || m.montant_offre)
+        : m.statut === 'perdu' ? [m.rang ? 'rang ' + m.rang : '', m.prix_retenu ? 'retenu à ' + K.euros(m.prix_retenu) + (m.montant_offre ? ' (écart ' + (m.montant_offre >= m.prix_retenu ? '+' : '') + Math.round((m.montant_offre / m.prix_retenu - 1) * 100) + ' %)' : '') : ''].filter(String).join(' · ')
+        : m.statut === 'à remettre' ? 'reçu le ' + jour(m.date_reception) + (m.pieces ? ' · ' + esc(m.pieces) : '') : '';
+      var act = '';
+      if (gagnee) {
+        if (m.statut === 'à remettre') act = '<button type="button" class="bouton bouton--petit" data-ms-remis="' + esc(m.id) + '">Offre remise</button>';
+        else if (m.statut === 'remis') act = '<button type="button" class="bouton bouton--petit" data-ms-resultat="' + esc(m.id) + '">Résultat</button>';
+        act += '<button type="button" class="bouton bouton--petit bouton--discret" data-ms-modifier="' + esc(m.id) + '">Modifier</button>' +
+          '<button type="button" class="bouton bouton--petit bouton--discret" data-ms-suppr="' + esc(m.id) + '" data-numero="' + esc(m.numero) + '">Supprimer</button>';
+      }
+      return '<tr data-ms="' + esc(m.id) + '"><td class="mono">' + esc(m.numero) + '</td><td>' + esc(m.objet) + (m.statut === 'à remettre' && m.pieces ? '' : '') + '</td><td>' + remise + '</td>' +
+        '<td class="num mono">' + (m.montant_offre ? K.euros(m.montant_offre) : '<span class="vide">—</span>') + '</td>' +
+        '<td><span class="statut ' + (ETATS_MS[m.statut] || 'statut--neutre') + '">' + esc(m.statut === 'à remettre' ? 'offre à remettre' : m.statut === 'remis' ? 'offre remise' : m.statut) + '</span>' +
+          (detail ? '<div class="legende">' + detail + '</div>' : '') + '</td><td class="ms-actions">' + act + '</td></tr>';
+    }).join('');
+    return '<section class="fiche-bloc ms-bloc" id="subsequents"><div class="bloc-lect__tete"><h2 class="fiche-bloc__titre">Marchés subséquents</h2>' +
+        (gagnee ? '<button type="button" class="bouton" data-ms-ajouter>+ Consultation reçue</button>' : '') + '</div>' +
+      '<div class="ms-tuiles">' +
+        tuile('Consultations', String(st.consultations), st.enCours + ' en cours') +
+        tuile('Gagnés', st.gagnes + ' / ' + st.juges, st.taux === null ? 'aucun résultat' : 'taux ' + Math.round(st.taux * 100) + ' % sur cet accord-cadre') +
+        tuile('Montant gagné HT', K.euros(st.montantGagne), f.accordCadre.maximum ? 'sur ' + K.euros(f.accordCadre.maximum) + ' max. par période' : '') +
+        tuile('Facturé', K.euros(st.facture), '') + '</div>' +
+      (ms.liste.length ? '<div class="tableau-conteneur"><table class="table-ms"><thead><tr><th scope="col">N°</th><th scope="col">Objet</th><th scope="col">Remise</th><th scope="col" class="num">Offre HT</th><th scope="col">État</th><th scope="col"><span class="seul-lecteur">Actions</span></th></tr></thead><tbody>' +
+        lignes + '</tbody></table></div>'
+        : '<p class="vide">' + (gagnee ? 'Aucune consultation pour le moment : à chaque consultation de l\'acheteur, cliquez sur « + Consultation reçue ».' : 'Les marchés subséquents se saisissent une fois l\'accord-cadre gagné.') + '</p>') +
+      '<p class="legende">Un subséquent gagné devient une tranche du planning (livrables, facture, paiement), comme un bon de commande. Dans Qonto, « Bon de commande » : <span class="mono">' + esc(f.affaire.id) + ' MS-01</span>.</p></section>';
+  }
+
+  function msTrouver(f, id) { return f.accordCadre.subsequents.liste.filter(function (m) { return m.id === id; })[0]; }
+
+  function dialogueMs(f, recharger, m) {
+    var a = f.affaire;
+    var corps = '<div class="form-grille">' +
+        '<div class="champ-bloc"><label for="ms-numero">N° *</label><input class="champ mono" id="ms-numero" data-champ="numero" required value="' + esc(m ? m.numero : f.accordCadre.prochainNumero) + '"></div>' +
+        '<div class="champ-bloc"><label for="ms-reception">Reçue le</label><input class="champ" type="date" id="ms-reception" data-champ="date_reception" value="' + esc(m ? m.date_reception : aujourdhuiIso()) + '"></div>' +
+        '<div class="champ-bloc"><label for="ms-limite">Date limite de remise *</label><input class="champ" type="date" id="ms-limite" data-champ="date_limite" required value="' + esc(m ? m.date_limite : '') + '"></div>' +
+        '<div class="champ-bloc"><label for="ms-heure">Heure</label><input class="champ mono" id="ms-heure" data-champ="heure_limite" placeholder="12:00" value="' + esc(m ? m.heure_limite : '') + '"></div></div>' +
+      '<div class="champ-bloc"><label for="ms-objet">Objet *</label><input class="champ" id="ms-objet" data-champ="objet" required value="' + esc(m ? m.objet : '') + '" placeholder="Étude de faisabilité — salle polyvalente"></div>' +
+      '<div class="champ-bloc"><label for="ms-pieces">Pièces demandées</label><input class="champ" id="ms-pieces" data-champ="pieces" value="' + esc(m ? m.pieces : '') + '" placeholder="Note méthodologique (2 p.), décomposition du prix, planning"></div>' +
+      (m ? '<div class="form-grille"><div class="champ-bloc"><label for="ms-offre">Offre HT (€)</label><input class="champ mono num" id="ms-offre" data-champ="montant_offre" inputmode="decimal" value="' + esc(m.montant_offre ? decimal(m.montant_offre) : '') + '"></div>' +
+        (m.statut === 'gagné' ? '<div class="champ-bloc"><label for="ms-notifie">Montant notifié HT (€)</label><input class="champ mono num" id="ms-notifie" data-champ="montant_notifie" inputmode="decimal" value="' + esc(m.montant_notifie ? decimal(m.montant_notifie) : '') + '"></div>' +
+          '<div class="champ-bloc"><label for="ms-notif">Notifié le</label><input class="champ" type="date" id="ms-notif" data-champ="date_notification" value="' + esc(m.date_notification) + '"></div>' +
+          '<div class="champ-bloc"><label for="ms-fin">Fin d\'exécution</label><input class="champ" type="date" id="ms-fin" data-champ="date_fin" value="' + esc(m.date_fin) + '"></div>' : '') + '</div>' : '') +
+      '<p class="legende">La remise s\'affiche dans l\'échéancier et l\'e-mail du matin (J-3 en tête).</p>';
+    dialogue(m ? 'Marché subséquent ' + m.numero : 'Consultation subséquente reçue', corps, m ? 'Enregistrer' : 'Ajouter', function (form) {
+      var champs = lireChamps(form);
+      return (m ? K.appel('apiMsMaj', a.id, m.id, champs) : K.appel('apiMsAjouter', a.id, champs)).then(function (fiche) {
+        K.toast('Marché subséquent ' + champs.numero + ' enregistré.'); recharger(fiche);
+      });
+    });
+  }
+
+  function dialogueMsRemis(f, recharger, m) {
+    var corps = '<p>' + esc(m.numero) + ' — ' + esc(m.objet) + '</p><div class="champ-bloc"><label for="msr-offre">Montant de votre offre HT (€) *</label><input class="champ mono num" id="msr-offre" data-champ="montant_offre" required inputmode="decimal" value="' + esc(m.montant_offre ? decimal(m.montant_offre) : '') + '"></div>' +
+      '<p class="legende">L\'offre remise compte en potentiel, pondérée par votre taux de réussite sur cet accord-cadre (chance de gain générale tant qu\'il y a moins de 3 résultats).</p>';
+    dialogue('Offre remise — ' + m.numero, corps, 'Enregistrer', function (form) {
+      var c = lireChamps(form); c.statut = 'remis';
+      return K.appel('apiMsMaj', f.affaire.id, m.id, c).then(function (fiche) { K.toast(m.numero + ' : offre remise.'); recharger(fiche); });
+    });
+  }
+
+  function dialogueMsResultat(f, recharger, m) {
+    var corps = '<p>' + esc(m.numero) + ' — ' + esc(m.objet) + (m.montant_offre ? ' · offre ' + K.euros(m.montant_offre) : '') + '</p>' +
+      '<div class="champ-bloc"><label for="msx-statut">Résultat *</label><select class="champ" id="msx-statut" data-champ="statut" required><option value="">—</option><option value="gagné">Gagné</option><option value="perdu">Perdu</option><option value="sans suite">Sans suite</option></select></div>' +
+      '<div class="form-grille" data-msx="gagné" hidden>' +
+        '<div class="champ-bloc"><label for="msx-notifie">Montant notifié HT (€)</label><input class="champ mono num" id="msx-notifie" data-champ="montant_notifie" inputmode="decimal" value="' + esc(m.montant_offre ? decimal(m.montant_offre) : '') + '"></div>' +
+        '<div class="champ-bloc"><label for="msx-notif">Notifié le</label><input class="champ" type="date" id="msx-notif" data-champ="date_notification" value="' + esc(aujourdhuiIso()) + '"></div>' +
+        '<div class="champ-bloc"><label for="msx-fin">Fin d\'exécution</label><input class="champ" type="date" id="msx-fin" data-champ="date_fin" value=""></div></div>' +
+      '<div class="form-grille" data-msx="perdu" hidden>' +
+        '<div class="champ-bloc"><label for="msx-rang">Votre rang</label><input class="champ mono num" id="msx-rang" data-champ="rang" inputmode="numeric" value=""></div>' +
+        '<div class="champ-bloc"><label for="msx-prix">Prix du titulaire retenu HT (€)</label><input class="champ mono num" id="msx-prix" data-champ="prix_retenu" inputmode="decimal" value=""></div></div>' +
+      '<p class="legende">Gagné : le subséquent devient la tranche ' + esc(m.numero) + ' du planning (ajoutez ensuite ses livrables).</p>';
+    var d = dialogue('Résultat — ' + m.numero, corps, 'Enregistrer', function (form) {
+      var c = lireChamps(form);
+      $$('[data-msx]', form).forEach(function (z) { if (z.hidden) $$('[data-champ]', z).forEach(function (x) { delete c[x.getAttribute('data-champ')]; }); });
+      return K.appel('apiMsMaj', f.affaire.id, m.id, c).then(function (fiche) { K.toast(m.numero + ' : ' + c.statut + '.'); recharger(fiche); });
+    });
+    var sel = $('#msx-statut', d);
+    sel.addEventListener('change', function () { $$('[data-msx]', d).forEach(function (z) { z.hidden = z.getAttribute('data-msx') !== sel.value; }); });
+  }
+
+  function brancherSubsequents(el, f, recharger) {
+    if (!f.accordCadre || !f.accordCadre.subsequents) return;
+    $$('[data-ms-ajouter]', el).forEach(function (b) { b.addEventListener('click', function () { dialogueMs(f, recharger, null); }); });
+    $$('[data-ms-modifier]', el).forEach(function (b) { b.addEventListener('click', function () { dialogueMs(f, recharger, msTrouver(f, b.getAttribute('data-ms-modifier'))); }); });
+    $$('[data-ms-remis]', el).forEach(function (b) { b.addEventListener('click', function () { dialogueMsRemis(f, recharger, msTrouver(f, b.getAttribute('data-ms-remis'))); }); });
+    $$('[data-ms-resultat]', el).forEach(function (b) { b.addEventListener('click', function () { dialogueMsResultat(f, recharger, msTrouver(f, b.getAttribute('data-ms-resultat'))); }); });
+    $$('[data-ms-suppr]', el).forEach(function (b) {
+      b.addEventListener('click', function () {
+        if (!window.confirm('Supprimer le marché subséquent ' + b.getAttribute('data-numero') + ' ?')) return;
+        K.appel('apiMsSupprimer', f.affaire.id, b.getAttribute('data-ms-suppr')).then(function (fiche) { K.toast('Marché subséquent supprimé.'); recharger(fiche); }).catch(function (e) { K.toast(e.message, true); });
+      });
+    });
   }
 
   function dialogueBon(f, recharger, bon) {
@@ -901,10 +1005,12 @@
   function planningMission(f) {
     var p = f.planning, a = f.affaire;
     if (!p) return '';
+    var ms = f.accordCadre && f.accordCadre.subsequents;
     if (p.accordCadre && !p.lignes.length) {
-      return '<section class="planning-mission" id="planning-mission">' + enteteAC(f) +
-        '<p class="vide">Aucun bon de commande pour le moment. Chaque bon reçu de l\'acheteur devient une ligne du planning : livrables, facture, paiement.</p>' +
-        (a.statut === 'Gagnée' ? '<p><button type="button" class="bouton" data-bc-ajouter>+ Bon de commande</button></p>' : '') + '</section>';
+      return '<section class="planning-mission" id="planning-mission">' + enteteAC(f) + (ms ? blocSubsequents(f) +
+        '<p class="vide">Aucun marché subséquent gagné pour le moment. Chaque subséquent gagné devient une ligne du planning : livrables, facture, paiement.</p>'
+        : '<p class="vide">Aucun bon de commande pour le moment. Chaque bon reçu de l\'acheteur devient une ligne du planning : livrables, facture, paiement.</p>' +
+        (a.statut === 'Gagnée' ? '<p><button type="button" class="bouton" data-bc-ajouter>+ Bon de commande</button></p>' : '')) + '</section>';
     }
     if (!p.base) return '<section class="fiche-bloc"><h2 class="fiche-bloc__titre">Planning</h2><p class="vide">Montant du marché inconnu : renseignez les jours par tranche et le prix par jour (Appel d\'offres › Offre › Chiffrage).</p></section>';
     var actions = a.statut === 'Gagnée';
@@ -930,7 +1036,7 @@
       var act = '<button type="button" class="bouton bouton--petit bouton--discret" data-ajout-livrable="' + esc(l.tranche === 'MISSION' ? '' : l.tranche) + '">+ Livrable</button>';
       if (actions) {
         if (opt && l.affermissement === 'optionnelle') act += '<button type="button" class="bouton bouton--petit" data-plan-affermir="' + i + '">Affermir</button><button type="button" class="bouton bouton--petit bouton--discret" data-plan-nonaffermie="' + i + '">Non affermie</button>';
-        if (l.bc && !l.facture) act += '<button type="button" class="bouton bouton--petit bouton--discret" data-bc-modifier="' + esc(l.bc.id) + '">Modifier</button><button type="button" class="bouton bouton--petit bouton--discret" data-bc-suppr="' + esc(l.bc.id) + '" data-numero="' + esc(l.bc.numero) + '">Supprimer</button>';
+        if (l.bc && !l.bc.ms && !l.facture) act += '<button type="button" class="bouton bouton--petit bouton--discret" data-bc-modifier="' + esc(l.bc.id) + '">Modifier</button><button type="button" class="bouton bouton--petit bouton--discret" data-bc-suppr="' + esc(l.bc.id) + '" data-numero="' + esc(l.bc.numero) + '">Supprimer</button>';
         if (l.affermissement !== 'optionnelle' && l.affermissement !== 'non affermie') {
           if (l.etat === 'prévue' || l.etat === 'à planifier') act += '<button type="button" class="bouton bouton--petit" data-plan-facturer="' + i + '">Facturer</button>';
           else if (l.etat === 'facturée' || l.etat === 'en retard') act += '<button type="button" class="bouton bouton--petit" data-plan-payer="' + i + '">Paiement reçu</button>';
@@ -951,7 +1057,7 @@
           (l.dejaFacture && l.etat !== 'couverte' ? ' <span class="legende">+ ' + K.euros(l.dejaFacture) + ' déjà facturés hors planning</span>' : '') +
           '<div class="tranche-carte__act">' + act + '</div></div>' +
         '<div class="tranche-carte__corps"><div>' +
-          (l.bc ? '<div class="k">Commande du <span class="mono">' + jour(l.bc.date) + '</span>' + (l.bc.date_delai ? ' · délai <span class="mono">' + jour(l.bc.date_delai) + '</span>' : '') + '</div>' +
+          (l.bc ? '<div class="k">' + (l.bc.ms ? 'Marché subséquent notifié le' : 'Commande du') + ' <span class="mono">' + jour(l.bc.date) + '</span>' + (l.bc.date_delai ? ' · délai <span class="mono">' + jour(l.bc.date_delai) + '</span>' : '') + '</div>' +
             (l.bc.lignes.length ? '<ul class="lignes-bc">' + l.bc.lignes.map(function (x) { return '<li>' + (x.numero ? '<span class="mono">' + esc(x.numero) + '</span> · ' : '') + decimal(x.quantite) + ' × ' + esc(x.designation) + ' <span class="legende mono">' + K.euros(x.montant) + '</span></li>'; }).join('') + '</ul>' : '') : '') +
           '<div class="k">Livrables</div>' +
           (liv.length ? '<ul class="livs">' + liv.map(ligneLivrable).join('') + '</ul>' : '<p class="vide">Aucun livrable : ajoutez ceux du CCTP avec leur date de remise.</p>') + '</div>' +
@@ -959,12 +1065,12 @@
     }).join('');
     var orphelins = unique ? [] : (f.livrables || []).filter(function (x) { return codes.indexOf(code(x.tranche)) < 0; });
     var t = f.totaux;
-    return '<section class="planning-mission" id="planning-mission">' + (p.accordCadre ? enteteAC(f) : '') +
+    return '<section class="planning-mission" id="planning-mission">' + (p.accordCadre ? enteteAC(f) : '') + (ms ? blocSubsequents(f) : '') +
       K.friseCle() + K.frise({ debut: p.debut, fin: p.fin, aujourdhui: p.aujourdhui, pistes: [piste] }) +
       (p.aPlanifier ? '<p class="bandeau">' + p.aPlanifier + ' tranche(s) sans livrable daté : la facture se cale sur la date du dernier livrable de la tranche.</p>' : '') +
       cartes +
-      (p.accordCadre && a.statut === 'Gagnée' ? '<p class="bpu-actions"><button type="button" class="bouton" data-bc-ajouter>+ Bon de commande</button><span class="legende">Reçu un bon de commande de l\'acheteur ? Saisissez-le : n°, date, prestations du BPU et quantités, délai.</span></p>' : '') +
-      (orphelins.length ? '<article class="tranche-carte"><div class="tranche-carte__tete"><strong>Livrables sans ' + (p.accordCadre ? 'bon de commande reconnu' : 'tranche reconnue') + '</strong> <span class="legende">' + (p.accordCadre ? 'indiquez le n° du bon dans « Tranche »' : 'code de tranche absent de « Jours par tranche »') + '</span></div>' +
+      (p.accordCadre && !ms && a.statut === 'Gagnée' ? '<p class="bpu-actions"><button type="button" class="bouton" data-bc-ajouter>+ Bon de commande</button><span class="legende">Reçu un bon de commande de l\'acheteur ? Saisissez-le : n°, date, prestations du BPU et quantités, délai.</span></p>' : '') +
+      (orphelins.length ? '<article class="tranche-carte"><div class="tranche-carte__tete"><strong>Livrables sans ' + (ms ? 'marché subséquent reconnu' : p.accordCadre ? 'bon de commande reconnu' : 'tranche reconnue') + '</strong> <span class="legende">' + (ms ? 'indiquez le n° du subséquent (MS-01) dans « Tranche »' : p.accordCadre ? 'indiquez le n° du bon dans « Tranche »' : 'code de tranche absent de « Jours par tranche »') + '</span></div>' +
         '<ul class="livs">' + orphelins.map(ligneLivrable).join('') + '</ul></article>' : '') +
       '<details class="fiche-bloc factures-repli"' + (f.factures.length && !p.utilisable ? ' open' : '') + '><summary><strong>Toutes les factures (' + f.factures.length + ')</strong> <span class="legende">— facturé ' + K.euros(t.facture) + ' · encaissé ' + K.euros(t.encaisse) + ' · saisie d\'une facture hors planning</span></summary>' +
         tableFactures(f) + '</details>' +
@@ -1421,6 +1527,7 @@
     brancherPiecesOffre(el, f, recharger);
     brancherBpu(el, f, recharger);
     $$('[data-bc-ajouter]', el).forEach(function (b) { b.addEventListener('click', function () { dialogueBon(f, recharger, null); }); });
+    brancherSubsequents(el, f, recharger);
     $$('[data-bc-modifier]', el).forEach(function (b) {
       b.addEventListener('click', function () { dialogueBon(f, recharger, f.accordCadre.bons.filter(function (x) { return x.id === b.getAttribute('data-bc-modifier'); })[0]); });
     });

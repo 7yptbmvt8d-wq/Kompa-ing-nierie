@@ -93,6 +93,18 @@ function apiBonMaj(id, idBon, champs) {
   return repondre_(function () { AC_bonMaj(id, idBon, champs); Relances_synchroniser(); return ficheClient_(id); });
 }
 
+function apiMsAjouter(id, champs) {
+  return repondre_(function () { AC_msAjouter(id, champs); Relances_synchroniser(); return ficheClient_(id); });
+}
+
+function apiMsMaj(id, idMs, champs) {
+  return repondre_(function () { AC_msMaj(id, idMs, champs); Relances_synchroniser(); return ficheClient_(id); });
+}
+
+function apiMsSupprimer(id, idMs) {
+  return repondre_(function () { AC_msSupprimer(id, idMs); Relances_synchroniser(); return ficheClient_(id); });
+}
+
 function apiBonSupprimer(id, idBon) {
   return repondre_(function () { AC_bonSupprimer(id, idBon); Relances_synchroniser(); return ficheClient_(id); });
 }
