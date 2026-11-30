@@ -116,7 +116,11 @@ var FICHE_BLOCS = [
     ['ac_reconductions', 'Nombre de reconductions', 'nombre'],
     ['ac_minimum', 'Minimum HT par période (€)', 'euros'],
     ['ac_maximum', 'Maximum HT par période (€)', 'euros'],
-    ['ac_debut', 'Début de la 1re période', 'date']
+    ['ac_debut', 'Début de la 1re période', 'date'],
+    ['ac_portee_dqe', 'Le DQE couvre', 'choix:Toute la durée|Une période'],
+    ['ac_attribution', 'Attribution', 'choix:Seul titulaire|Cascade|Tour de rôle ou partage|Marchés subséquents'],
+    ['ac_titulaires', 'Nombre de titulaires', 'nombre'],
+    ['ac_part_estimee', 'Part estimée des commandes (%)', 'nombre']
   ] },
   { id: 'depot', titre: 'Dépôt', champs: [
     ['groupement', 'Candidature', 'choix:Seul|Groupement'],
@@ -185,7 +189,11 @@ var AIDES_CHAMPS = {
   ac_reconductions: ['Nombre de reconductions possibles (« reconductible 3 fois » = 3).', '3'],
   ac_minimum: ['Montant minimum HT par période, s\'il existe (sinon laisser vide).', '5000'],
   ac_maximum: ['Montant maximum HT par période (CCAP, acte d\'engagement).', '40000'],
-  ac_debut: ['Début de la première période. Vide : date de notification.'],
+  ac_debut: ['Début de la première période. Vide : date de notification ; avant la notification, date limite de remise + 3 mois (estimation).'],
+  ac_portee_dqe: ['Le DQE (ou le montant de l\'offre) porte-t-il sur toute la durée de l\'accord-cadre (reconductions comprises) ou sur une seule période ? Vide : toute la durée.'],
+  ac_attribution: ['Mono ou multi-attributaire et répartition des commandes (RC, CCAP) : cascade = le 1er classé reçoit les bons, le suivant seulement si le 1er ne peut pas.'],
+  ac_titulaires: ['Nombre de titulaires retenus (multi-attributaire). Vide : 1.', '2'],
+  ac_part_estimee: ['Votre part probable des commandes, pour le CA potentiel (jamais certain). Vide : 100 % si seul titulaire ou classé 1er en cascade, sinon 100 ÷ nombre de titulaires.', '50'],
   montant_pondere: ['Seulement si l\'acheteur compare les prix sur une simulation (détail quantitatif estimatif, DQE, ou bordereau pondéré) : montant de cette simulation. Sinon, laisser vide.'],
   jours_reponse: ['Temps passé à préparer l\'offre, en jours (une demi-journée = 0,5). Mesure le coût de vos réponses.', '2,5'],
   date_depot: ['Date du dépôt sur la plateforme, sur l\'accusé de réception.'],

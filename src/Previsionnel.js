@@ -138,6 +138,10 @@ function Previsionnel_ca(quand) {
       if (resteP > 0.005) parAnneeP[anneeCourante] = (parAnneeP[anneeCourante] || 0) + resteP;
       rep = { parAnnee: parAnneeP, aPreciser: plan.aPreciser, remarques: plan.aPreciser ? ['tranche(s) sans livrable daté : comptée(s) sur ' + anneeCourante] : [], source: 'planning' };
     }
+    if (deposee && pl.accordCadre) {
+      // Accord-cadre déposé : DQE réparti sur ses périodes, × part estimée (multi-attributaire) ; rien de certain
+      rep = { parAnnee: AC_potentiel_(a, auj), aPreciser: false, remarques: [], source: AC_libellePotentiel_(a) };
+    }
     var cible = gagnee ? prevu : potentiel;
     Object.keys(rep.parAnnee).forEach(function (k) { cible[k] = (cible[k] || 0) + rep.parAnnee[k]; annees[k] = true; });
     // Jours : saisis dans « Jours par tranche » ; prix de journée saisi, à défaut montant / jours.

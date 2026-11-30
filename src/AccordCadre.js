@@ -496,24 +496,66 @@ function AC_synthese(idAffaire, quand) {
 }
 
 /**
- * CA potentiel d'un accord-cadre gagné (pour le CA prévisionnel) : pour chaque période restante, le DQE
- * (à défaut le maximum) moins ce qui est déjà commandé sur la période ; rangé sur l'année de début de la période
- * (année en cours pour la période en cours). Renvoie { annee: montant }.
+ * Part estimée des commandes (0 à 1) : saisie (ac_part_estimee, %) ; sinon 100 % si seul titulaire
+ * ou classé 1er en cascade, à défaut 1 ÷ nombre de titulaires.
+ */
+function AC_part_(a) {
+  var saisie = Number(a.ac_part_estimee);
+  if (saisie > 0) return Math.min(saisie, 100) / 100;
+  var n = Math.max(1, Math.floor(Number(a.ac_titulaires) || 1));
+  if (n === 1 || /^seul/i.test(String(a.ac_attribution || ''))) return 1;
+  if (/cascade/i.test(String(a.ac_attribution || '')) && Number(a.rang) === 1) return 1;
+  return 1 / n;
+}
+
+/** Le DQE porte-t-il sur une seule période ? (vide ou « Toute la durée » : non) */
+function AC_dqeParPeriode_(a) {
+  return /p[ée]riode/i.test(String(a.ac_portee_dqe || ''));
+}
+
+/**
+ * CA potentiel d'un accord-cadre (CA prévisionnel ; jamais certain) : pour chaque période restante, le DQE
+ * de la période (DQE ÷ nombre de périodes s'il couvre toute la durée ; à défaut le maximum) moins ce qui est
+ * déjà commandé, × la part estimée (AC_part_) ; rangé sur l'année de début de la période (année en cours pour
+ * la période en cours). Avant la notification, la 1re période commence à la date limite de remise + N mois
+ * (ac.delai_notification_mois). Renvoie { annee: montant }.
  */
 function AC_potentiel_(a, quand) {
   var auj = aujourdhui_(quand), anCourant = auj.getFullYear();
-  var s = AC_synthese(a.id, auj);
-  if (!s) return {};
-  var reference = s.dqe || s.maximum;
+  if (!AC_est_(a)) return {};
+  var aEst = a;
+  if (!date_(a.ac_debut) && !date_(a.date_notification)) {
+    var depart = date_(a.date_limite_remise) || auj;
+    aEst = Object.assign({}, a, { ac_debut: AC_ajouterMois_(aujourdhui_(depart), Params_nombre('ac.delai_notification_mois', 3)) });
+  }
+  var per = AC_periodes_(aEst, auj);
+  var bons = a.id ? AC_bons(a.id) : [];
+  var dqe = (a.id ? AC_dqe_(AC_bpu(a.id)) : 0) || montant_(a.montant_ht);
+  var maximum = montant_(a.ac_maximum);
+  var nb = per.periodes.length || 1;
+  var reference = (dqe ? (AC_dqeParPeriode_(a) ? dqe : dqe / nb) : 0) || maximum;
   if (!(reference > 0)) return {};
+  var part = AC_part_(a);
   var out = {};
-  s.periodes.forEach(function (p) {
+  per.periodes.forEach(function (p) {
     if (p.fin < jourIso_(auj)) return;
-    var reste = Math.max(reference - p.commande, 0);
-    if (s.maximum) reste = Math.min(reste, Math.max(s.maximum - p.commande, 0));
+    var commande = bons.filter(function (b) { return b.date >= p.debut && b.date <= p.fin; }).reduce(function (s, b) { return s + b.montant; }, 0);
+    var reste = Math.max(reference - commande, 0);
+    if (maximum) reste = Math.min(reste, Math.max(maximum - commande, 0));
+    reste = reste * part;
     if (reste <= 0.005) return;
     var an = Math.max(Number(p.debut.slice(0, 4)), anCourant);
     out[an] = arrondi_((out[an] || 0) + reste);
   });
   return out;
+}
+
+/** Explication du potentiel d'un accord-cadre (prévisionnel) : « DQE sur 4 périodes, part estimée 50 % (2 titulaires, cascade) ». */
+function AC_libellePotentiel_(a) {
+  var n = Math.max(1, Math.floor(Number(a.ac_titulaires) || 1));
+  var nbPer = (Math.max(0, Math.floor(Number(a.ac_reconductions) || 0)) + 1);
+  return 'accord-cadre : ' + (AC_dqeParPeriode_(a) ? 'DQE par période' : 'DQE réparti sur ' + nbPer + ' période' + (nbPer > 1 ? 's' : '')) +
+    ', part estimée ' + Math.round(AC_part_(a) * 100) + ' %' +
+    (n > 1 || a.ac_attribution ? ' (' + [n > 1 ? n + ' titulaires' : '', String(a.ac_attribution || '').toLowerCase()].filter(String).join(', ') + ')' : '') +
+    (!date_(a.ac_debut) && !date_(a.date_notification) ? ', début estimé' : '');
 }

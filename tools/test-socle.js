@@ -2339,7 +2339,7 @@ test('accord-cadre : BPU collé depuis Excel, DQE = offre, bons de commande au p
   A.Affaires_changerStatut(id, 'Go', {}, { date: '2027-01-10' });
   A.Affaires_changerStatut(id, 'Déposée', { montant_ht: 26400, jours_reponse: 2, date_depot: '2027-01-20' }, { date: '2027-01-20' });
   A.Affaires_changerStatut(id, 'Gagnée', { date_notification: '2027-03-01', montant_notifie: 26400 }, { date: '2027-03-01' });
-  A.Affaires_maj(id, { ac_duree_mois: 12, ac_reconductions: 3, ac_minimum: 5000, ac_maximum: 40000 });
+  A.Affaires_maj(id, { ac_duree_mois: 12, ac_reconductions: 3, ac_minimum: 5000, ac_maximum: 40000, ac_portee_dqe: 'Une période' });
   const quand = new Date(2027, 3, 1);
   let s = brut(A.AC_synthese(id, quand));
   assert.strictEqual(s.periodes.length, 4);
@@ -2387,6 +2387,32 @@ test('accord-cadre : BPU collé depuis Excel, DQE = offre, bons de commande au p
   assert.strictEqual(pot[2027], 26400 - 7260);
   assert.strictEqual(pot[2028], 26400);
   assert.strictEqual(pot[2030], 26400);
+});
+
+test('accord-cadre déposé : DQE sur 4 ans réparti par période, part estimée (2 titulaires en cascade), début estimé, pas d\'alerte de plafond 2026', () => {
+  const env = creerEnvironnement();
+  const A = env.ctx;
+  A.installer({ exercice: false });
+  const id = A.Affaires_creer({ acheteur: 'Département des Alpes', objet: 'AC AMO 4 ans', date_limite_remise: '2026-11-30' }, { date: '2026-11-01' }).id;
+  A.Affaires_maj(id, { type_marche: 'Accord-cadre à bons de commande', ac_duree_mois: 12, ac_reconductions: 3, ac_attribution: 'Cascade', ac_titulaires: 2 });
+  A.Affaires_changerStatut(id, 'Go', {}, { date: '2026-11-02' });
+  A.Affaires_changerStatut(id, 'Déposée', { montant_ht: 322050, jours_reponse: 3, date_depot: '2026-11-30' }, { date: '2026-11-30' });
+  const quand = new Date(2026, 10, 30);
+  // Début estimé : 28/02/2027 (limite + 3 mois) ; 322 050 / 4 = 80 512,50 par période ; × 50 %
+  assert.deepStrictEqual(brut(A.AC_potentiel_(A.Affaires_get_(id), quand)), { 2027: 40256.25, 2028: 40256.25, 2029: 40256.25, 2030: 40256.25 });
+  const p = brut(A.Previsionnel_ca(quand));
+  const af = p.affaires.find((x) => x.id === id);
+  assert.deepStrictEqual(af.parAnnee, { 2027: 40256.25, 2028: 40256.25, 2029: 40256.25, 2030: 40256.25 });
+  assert.match(af.source, /réparti sur 4 périodes, part estimée 50 % \(2 titulaires, cascade\), début estimé/);
+  assert.strictEqual((p.annees.find((x) => x.annee === 2026) || { potentiel: 0 }).potentiel, 0);
+  const al = brut(A.Previsionnel_alertes_(quand));
+  assert.ok(al.every((x) => !/^2026|Plafond micro/.test(x)), al.join(' | '));
+  assert.match(al[0], /^2027 : Franchise de TVA dépassé si les offres déposées sont gagnées — 40\s256,25/);
+  // Classé 1er en cascade : 100 % ; part saisie : prioritaire
+  A.Affaires_maj(id, { rang: 1 });
+  assert.strictEqual(brut(A.AC_potentiel_(A.Affaires_get_(id), quand))[2027], 80512.5);
+  A.Affaires_maj(id, { ac_part_estimee: 30 });
+  assert.strictEqual(brut(A.AC_potentiel_(A.Affaires_get_(id), quand))[2027], 24153.75);
 });
 
 test('accord-cadre : BPU vierge du DCE (sans prix, n° de l\'acheteur, titres de chapitre), import du fichier déposé par le skill', () => {

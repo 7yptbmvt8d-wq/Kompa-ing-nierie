@@ -8,7 +8,7 @@
 var APP = {
   NOM: 'Kartes Affaires',
   ENTREPRISE: 'Kartes Ingénierie',
-  VERSION: '1.9.1',
+  VERSION: '1.10.0',
   CLASSEUR: 'Kartes Affaires — données',
   DOSSIER_SAUVEGARDES: 'Kartes Affaires — sauvegardes',
   ANCIEN_NOM: 'Kompa', // nom d'avant le 22/11/2026 : fichiers et dossiers renommés par la mise à jour automatique
@@ -74,6 +74,8 @@ var TABLES = {
       'date_notification', 'montant_notifie',
       // Accord-cadre à bons de commande (26/11/2026)
       'type_marche', 'ac_debut', 'ac_duree_mois', 'ac_reconductions', 'ac_minimum', 'ac_maximum',
+      // Accord-cadre : portée du DQE, attribution, part estimée (30/11/2026)
+      'ac_portee_dqe', 'ac_attribution', 'ac_titulaires', 'ac_part_estimee',
       // Heure limite de remise des offres (27/11/2026), « 12:00 »
       'heure_limite_remise',
       // Journal
@@ -82,7 +84,7 @@ var TABLES = {
     nombres: [
       'pre_score', 'score_final', 'validite_offre_jours', 'prix_jour', 'montant_ht',
       'montant_pondere', 'jours_reponse', 'prix_attributaire', 'rang', 'montant_notifie',
-      'ac_duree_mois', 'ac_reconductions', 'ac_minimum', 'ac_maximum'
+      'ac_duree_mois', 'ac_reconductions', 'ac_minimum', 'ac_maximum', 'ac_titulaires', 'ac_part_estimee'
     ],
     horodatages: ['date_statut'],
     texteBrut: ['departement', 'reference_acheteur', 'repartition_ca', 'tranches_etat', 'heure_limite_remise']

@@ -1,4 +1,4 @@
-/* Kartes Affaires 1.9.1 — fichier généré par tools/build.js depuis src/. Ne pas modifier ici. */
+/* Kartes Affaires 1.10.0 — fichier généré par tools/build.js depuis src/. Ne pas modifier ici. */
 
 // ════════ Setup.js ════════
 
@@ -720,26 +720,68 @@ function AC_synthese(idAffaire, quand) {
 }
 
 /**
- * CA potentiel d'un accord-cadre gagné (pour le CA prévisionnel) : pour chaque période restante, le DQE
- * (à défaut le maximum) moins ce qui est déjà commandé sur la période ; rangé sur l'année de début de la période
- * (année en cours pour la période en cours). Renvoie { annee: montant }.
+ * Part estimée des commandes (0 à 1) : saisie (ac_part_estimee, %) ; sinon 100 % si seul titulaire
+ * ou classé 1er en cascade, à défaut 1 ÷ nombre de titulaires.
+ */
+function AC_part_(a) {
+  var saisie = Number(a.ac_part_estimee);
+  if (saisie > 0) return Math.min(saisie, 100) / 100;
+  var n = Math.max(1, Math.floor(Number(a.ac_titulaires) || 1));
+  if (n === 1 || /^seul/i.test(String(a.ac_attribution || ''))) return 1;
+  if (/cascade/i.test(String(a.ac_attribution || '')) && Number(a.rang) === 1) return 1;
+  return 1 / n;
+}
+
+/** Le DQE porte-t-il sur une seule période ? (vide ou « Toute la durée » : non) */
+function AC_dqeParPeriode_(a) {
+  return /p[ée]riode/i.test(String(a.ac_portee_dqe || ''));
+}
+
+/**
+ * CA potentiel d'un accord-cadre (CA prévisionnel ; jamais certain) : pour chaque période restante, le DQE
+ * de la période (DQE ÷ nombre de périodes s'il couvre toute la durée ; à défaut le maximum) moins ce qui est
+ * déjà commandé, × la part estimée (AC_part_) ; rangé sur l'année de début de la période (année en cours pour
+ * la période en cours). Avant la notification, la 1re période commence à la date limite de remise + N mois
+ * (ac.delai_notification_mois). Renvoie { annee: montant }.
  */
 function AC_potentiel_(a, quand) {
   var auj = aujourdhui_(quand), anCourant = auj.getFullYear();
-  var s = AC_synthese(a.id, auj);
-  if (!s) return {};
-  var reference = s.dqe || s.maximum;
+  if (!AC_est_(a)) return {};
+  var aEst = a;
+  if (!date_(a.ac_debut) && !date_(a.date_notification)) {
+    var depart = date_(a.date_limite_remise) || auj;
+    aEst = Object.assign({}, a, { ac_debut: AC_ajouterMois_(aujourdhui_(depart), Params_nombre('ac.delai_notification_mois', 3)) });
+  }
+  var per = AC_periodes_(aEst, auj);
+  var bons = a.id ? AC_bons(a.id) : [];
+  var dqe = (a.id ? AC_dqe_(AC_bpu(a.id)) : 0) || montant_(a.montant_ht);
+  var maximum = montant_(a.ac_maximum);
+  var nb = per.periodes.length || 1;
+  var reference = (dqe ? (AC_dqeParPeriode_(a) ? dqe : dqe / nb) : 0) || maximum;
   if (!(reference > 0)) return {};
+  var part = AC_part_(a);
   var out = {};
-  s.periodes.forEach(function (p) {
+  per.periodes.forEach(function (p) {
     if (p.fin < jourIso_(auj)) return;
-    var reste = Math.max(reference - p.commande, 0);
-    if (s.maximum) reste = Math.min(reste, Math.max(s.maximum - p.commande, 0));
+    var commande = bons.filter(function (b) { return b.date >= p.debut && b.date <= p.fin; }).reduce(function (s, b) { return s + b.montant; }, 0);
+    var reste = Math.max(reference - commande, 0);
+    if (maximum) reste = Math.min(reste, Math.max(maximum - commande, 0));
+    reste = reste * part;
     if (reste <= 0.005) return;
     var an = Math.max(Number(p.debut.slice(0, 4)), anCourant);
     out[an] = arrondi_((out[an] || 0) + reste);
   });
   return out;
+}
+
+/** Explication du potentiel d'un accord-cadre (prévisionnel) : « DQE sur 4 périodes, part estimée 50 % (2 titulaires, cascade) ». */
+function AC_libellePotentiel_(a) {
+  var n = Math.max(1, Math.floor(Number(a.ac_titulaires) || 1));
+  var nbPer = (Math.max(0, Math.floor(Number(a.ac_reconductions) || 0)) + 1);
+  return 'accord-cadre : ' + (AC_dqeParPeriode_(a) ? 'DQE par période' : 'DQE réparti sur ' + nbPer + ' période' + (nbPer > 1 ? 's' : '')) +
+    ', part estimée ' + Math.round(AC_part_(a) * 100) + ' %' +
+    (n > 1 || a.ac_attribution ? ' (' + [n > 1 ? n + ' titulaires' : '', String(a.ac_attribution || '').toLowerCase()].filter(String).join(', ') + ')' : '') +
+    (!date_(a.ac_debut) && !date_(a.date_notification) ? ', début estimé' : '');
 }
 
 
@@ -863,7 +905,11 @@ var FICHE_BLOCS = [
     ['ac_reconductions', 'Nombre de reconductions', 'nombre'],
     ['ac_minimum', 'Minimum HT par période (€)', 'euros'],
     ['ac_maximum', 'Maximum HT par période (€)', 'euros'],
-    ['ac_debut', 'Début de la 1re période', 'date']
+    ['ac_debut', 'Début de la 1re période', 'date'],
+    ['ac_portee_dqe', 'Le DQE couvre', 'choix:Toute la durée|Une période'],
+    ['ac_attribution', 'Attribution', 'choix:Seul titulaire|Cascade|Tour de rôle ou partage|Marchés subséquents'],
+    ['ac_titulaires', 'Nombre de titulaires', 'nombre'],
+    ['ac_part_estimee', 'Part estimée des commandes (%)', 'nombre']
   ] },
   { id: 'depot', titre: 'Dépôt', champs: [
     ['groupement', 'Candidature', 'choix:Seul|Groupement'],
@@ -932,7 +978,11 @@ var AIDES_CHAMPS = {
   ac_reconductions: ['Nombre de reconductions possibles (« reconductible 3 fois » = 3).', '3'],
   ac_minimum: ['Montant minimum HT par période, s\'il existe (sinon laisser vide).', '5000'],
   ac_maximum: ['Montant maximum HT par période (CCAP, acte d\'engagement).', '40000'],
-  ac_debut: ['Début de la première période. Vide : date de notification.'],
+  ac_debut: ['Début de la première période. Vide : date de notification ; avant la notification, date limite de remise + 3 mois (estimation).'],
+  ac_portee_dqe: ['Le DQE (ou le montant de l\'offre) porte-t-il sur toute la durée de l\'accord-cadre (reconductions comprises) ou sur une seule période ? Vide : toute la durée.'],
+  ac_attribution: ['Mono ou multi-attributaire et répartition des commandes (RC, CCAP) : cascade = le 1er classé reçoit les bons, le suivant seulement si le 1er ne peut pas.'],
+  ac_titulaires: ['Nombre de titulaires retenus (multi-attributaire). Vide : 1.', '2'],
+  ac_part_estimee: ['Votre part probable des commandes, pour le CA potentiel (jamais certain). Vide : 100 % si seul titulaire ou classé 1er en cascade, sinon 100 ÷ nombre de titulaires.', '50'],
   montant_pondere: ['Seulement si l\'acheteur compare les prix sur une simulation (détail quantitatif estimatif, DQE, ou bordereau pondéré) : montant de cette simulation. Sinon, laisser vide.'],
   jours_reponse: ['Temps passé à préparer l\'offre, en jours (une demi-journée = 0,5). Mesure le coût de vos réponses.', '2,5'],
   date_depot: ['Date du dépôt sur la plateforme, sur l\'accusé de réception.'],
@@ -1848,7 +1898,7 @@ function arrondi_(n) {
 var APP = {
   NOM: 'Kartes Affaires',
   ENTREPRISE: 'Kartes Ingénierie',
-  VERSION: '1.9.1',
+  VERSION: '1.10.0',
   CLASSEUR: 'Kartes Affaires — données',
   DOSSIER_SAUVEGARDES: 'Kartes Affaires — sauvegardes',
   ANCIEN_NOM: 'Kompa', // nom d'avant le 22/11/2026 : fichiers et dossiers renommés par la mise à jour automatique
@@ -1914,6 +1964,8 @@ var TABLES = {
       'date_notification', 'montant_notifie',
       // Accord-cadre à bons de commande (26/11/2026)
       'type_marche', 'ac_debut', 'ac_duree_mois', 'ac_reconductions', 'ac_minimum', 'ac_maximum',
+      // Accord-cadre : portée du DQE, attribution, part estimée (30/11/2026)
+      'ac_portee_dqe', 'ac_attribution', 'ac_titulaires', 'ac_part_estimee',
       // Heure limite de remise des offres (27/11/2026), « 12:00 »
       'heure_limite_remise',
       // Journal
@@ -1922,7 +1974,7 @@ var TABLES = {
     nombres: [
       'pre_score', 'score_final', 'validite_offre_jours', 'prix_jour', 'montant_ht',
       'montant_pondere', 'jours_reponse', 'prix_attributaire', 'rang', 'montant_notifie',
-      'ac_duree_mois', 'ac_reconductions', 'ac_minimum', 'ac_maximum'
+      'ac_duree_mois', 'ac_reconductions', 'ac_minimum', 'ac_maximum', 'ac_titulaires', 'ac_part_estimee'
     ],
     horodatages: ['date_statut'],
     texteBrut: ['departement', 'reference_acheteur', 'repartition_ca', 'tranches_etat', 'heure_limite_remise']
@@ -4448,6 +4500,7 @@ var PARAMETRES_DEFAUT = [
   ['fiscal.cumul_avant', '2026-12-01', 'Agent public : demander l\'autorisation de cumul d\'activités à l\'employeur avant cette date (aaaa-mm-jj), avant la création de l\'entreprise. Vide : pas de rappel'],
   ['entreprise.siret', '49356779600021', 'SIRET de l\'entreprise (14 chiffres), attribué le 26/11/2026'],
   ['entreprise.ape', '7112B', 'Code APE (INSEE) : ingénierie, études techniques'],
+  ['ac.delai_notification_mois', '3', 'Accord-cadre déposé : début estimé de la 1re période = date limite de remise + N mois (CA potentiel)'],
   ['ac.rappel_reconduction_mois', '2', 'Accord-cadre : rappel de la reconduction (ou de la fin) N mois avant la fin de la période en cours'],
   ['livre.mode_defaut', 'virement', 'Livre des recettes : mode de règlement affiché par défaut (virement, chèque, carte, prélèvement, espèces, autre), modifiable ligne par ligne'],
   ['fiscal.cfe_montant', '', 'CFE estimée pour une année pleine (€) : à remplacer par le montant de l\'avis (impots.gouv, vers la mi-novembre). Modifiable depuis la carte URSSAF de l\'accueil'],
@@ -5139,6 +5192,10 @@ function Previsionnel_ca(quand) {
       });
       if (resteP > 0.005) parAnneeP[anneeCourante] = (parAnneeP[anneeCourante] || 0) + resteP;
       rep = { parAnnee: parAnneeP, aPreciser: plan.aPreciser, remarques: plan.aPreciser ? ['tranche(s) sans livrable daté : comptée(s) sur ' + anneeCourante] : [], source: 'planning' };
+    }
+    if (deposee && pl.accordCadre) {
+      // Accord-cadre déposé : DQE réparti sur ses périodes, × part estimée (multi-attributaire) ; rien de certain
+      rep = { parAnnee: AC_potentiel_(a, auj), aPreciser: false, remarques: [], source: AC_libellePotentiel_(a) };
     }
     var cible = gagnee ? prevu : potentiel;
     Object.keys(rep.parAnnee).forEach(function (k) { cible[k] = (cible[k] || 0) + rep.parAnnee[k]; annees[k] = true; });
