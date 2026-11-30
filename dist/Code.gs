@@ -1,4 +1,4 @@
-/* Kartes Affaires 1.14.0 — fichier généré par tools/build.js depuis src/. Ne pas modifier ici. */
+/* Kartes Affaires 1.14.1 — fichier généré par tools/build.js depuis src/. Ne pas modifier ici. */
 
 // ════════ Setup.js ════════
 
@@ -1908,7 +1908,7 @@ function arrondi_(n) {
 var APP = {
   NOM: 'Kartes Affaires',
   ENTREPRISE: 'Kartes Ingénierie',
-  VERSION: '1.14.0',
+  VERSION: '1.14.1',
   CLASSEUR: 'Kartes Affaires — données',
   DOSSIER_SAUVEGARDES: 'Kartes Affaires — sauvegardes',
   ANCIEN_NOM: 'Kompa', // nom d'avant le 22/11/2026 : fichiers et dossiers renommés par la mise à jour automatique
@@ -2352,6 +2352,18 @@ function Db_versionClasseur_(cleClasseur) {
   return v;
 }
 
+/**
+ * Calcul mémorisé le temps d'un appel (accueil : le prévisionnel servait 3 fois, les indicateurs 2 fois).
+ * Clé : nom + date demandée ; toute écriture dans le classeur vide la mémoire (Db_oublierMemoire_).
+ */
+function Calc_memo_(nom, quand, fn) {
+  var m = Db_cache_.calc || (Db_cache_.calc = {});
+  var cle = nom + '|' + (quand ? new Date(quand).getTime() : 'jour:' + Utilities.formatDate(new Date(), APP.FUSEAU, 'yyyy-MM-dd'));
+  if (Object.prototype.hasOwnProperty.call(m, cle)) return m[cle];
+  m[cle] = fn();
+  return m[cle];
+}
+
 function Db_nouvelleGeneration_() {
   return new Date().getTime().toString(36) + Math.random().toString(36).slice(2, 8);
 }
@@ -2409,6 +2421,7 @@ function Db_ecrireMemoire_(table, lignes) {
 /** Écriture en cours dans un classeur : plus de mise en mémoire pour cet appel ; génération changée après l'écriture. */
 function Db_oublierMemoire_(table) {
   Db_cache_.ecrits[table.classeur || 'SUIVI'] = true;
+  Db_cache_.calc = {}; // calculs mémorisés (prévisionnel, indicateurs) périmés
   (Db_cache_.aInvalider = Db_cache_.aInvalider || {})[table.classeur || 'SUIVI'] = true;
   var c = Db_memoire_();
   if (c) try { c.remove(Db_cleMemoire_(table)); } catch (e) { /* sans effet */ }
@@ -2433,7 +2446,7 @@ function Db_cle_(table) {
 
 function Db_viderCache_(table) {
   if (table) { delete Db_cache_.lignes[Db_cle_(table)]; delete Db_cache_.entetes[Db_cle_(table)]; }
-  else { Db_cache_.lignes = {}; Db_cache_.entetes = {}; Db_cache_.versions = {}; Db_cache_.ecrits = {}; }
+  else { Db_cache_.lignes = {}; Db_cache_.entetes = {}; Db_cache_.versions = {}; Db_cache_.ecrits = {}; Db_cache_.calc = {}; }
 }
 
 /** En-têtes d'une table (mémorisés pour l'exécution). */
@@ -3959,6 +3972,10 @@ function Fiscal_echeances_(debut, fin, quand) {
  */
 
 function Indicateurs_tableau(quand) {
+  return Calc_memo_('indicateurs', quand, function () { return Indicateurs_tableau_calcul_(quand); });
+}
+
+function Indicateurs_tableau_calcul_(quand) {
   var auj = aujourdhui_(quand);
   var debut = ajouterJours_(auj, -365);
   var dans = function (v) { var d = date_(v); return d && aujourdhui_(d) >= debut && aujourdhui_(d) <= auj; };
@@ -5239,6 +5256,10 @@ function Previsionnel_seuils_() {
  *           affaires: [{ id, acheteur, objet, statut, base, encaisse, parAnnee, aPreciser, remarques, repartition }], seuils, alertePct }.
  */
 function Previsionnel_ca(quand) {
+  return Calc_memo_('previsionnel', quand, function () { return Previsionnel_ca_calcul_(quand); });
+}
+
+function Previsionnel_ca_calcul_(quand) {
   var auj = quand || new Date();
   var anneeCourante = Number(Utilities.formatDate(auj, APP.FUSEAU, 'yyyy'));
   var alerte = Params_nombre('seuil.alerte_pct', 80) / 100;

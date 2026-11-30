@@ -19,6 +19,10 @@
  */
 
 function Indicateurs_tableau(quand) {
+  return Calc_memo_('indicateurs', quand, function () { return Indicateurs_tableau_calcul_(quand); });
+}
+
+function Indicateurs_tableau_calcul_(quand) {
   var auj = aujourdhui_(quand);
   var debut = ajouterJours_(auj, -365);
   var dans = function (v) { var d = date_(v); return d && aujourdhui_(d) >= debut && aujourdhui_(d) <= auj; };

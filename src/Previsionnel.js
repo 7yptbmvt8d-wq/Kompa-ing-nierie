@@ -89,6 +89,10 @@ function Previsionnel_seuils_() {
  *           affaires: [{ id, acheteur, objet, statut, base, encaisse, parAnnee, aPreciser, remarques, repartition }], seuils, alertePct }.
  */
 function Previsionnel_ca(quand) {
+  return Calc_memo_('previsionnel', quand, function () { return Previsionnel_ca_calcul_(quand); });
+}
+
+function Previsionnel_ca_calcul_(quand) {
   var auj = quand || new Date();
   var anneeCourante = Number(Utilities.formatDate(auj, APP.FUSEAU, 'yyyy'));
   var alerte = Params_nombre('seuil.alerte_pct', 80) / 100;

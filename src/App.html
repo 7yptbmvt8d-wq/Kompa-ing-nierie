@@ -85,10 +85,22 @@
    * Affiche tout de suite la dernière version connue (si elle existe), puis la version fraîche
    * dès qu'elle arrive, si elle diffère et si aucune saisie n'est en cours.
    */
+  // Pastille « Actualisation… » : l'écran affiche les chiffres mémorisés pendant que le serveur répond
+  var actuEnCours = 0, actuMinuterie = null;
+  function actualisation(debut) {
+    actuEnCours = Math.max(0, actuEnCours + (debut ? 1 : -1));
+    var el = document.getElementById('ka-actu');
+    if (!el) { el = document.createElement('div'); el.id = 'ka-actu'; el.className = 'actu'; el.setAttribute('role', 'status'); el.textContent = 'Actualisation…'; document.body.appendChild(el); }
+    clearTimeout(actuMinuterie);
+    if (actuEnCours) actuMinuterie = setTimeout(function () { el.classList.add('actu--visible'); }, 400); // pas de clignotement si la réponse est rapide
+    else el.classList.remove('actu--visible');
+  }
+
   function charger(cle, nom, args, rendu, surErreur) {
     var jeton = jetonEcran;
     var ancien = lireMemoire(cle);
-    if (ancien) rendu(ancien, true);
+    if (ancien) { rendu(ancien, true); actualisation(true); }
+    var fini = function () { if (ancien) actualisation(false); };
     // Une lecture partie avant une modification est périmée : on relit (2 essais au plus) au lieu de l'afficher.
     var lire = function (essais) {
       var n = ecritures;
@@ -98,11 +110,13 @@
       });
     };
     return lire(2).then(function (frais) {
+      fini();
       if (!frais) return;
       ecrireMemoire(cle, frais);
       if (jeton !== jetonEcran) return; // écran quitté entre-temps
       if (!ancien || (JSON.stringify(frais) !== JSON.stringify(ancien) && !saisieEnCours())) rendu(frais, false);
     }).catch(function (e) {
+      fini();
       if (jeton !== jetonEcran) return;
       if (ancien) toast('Données non actualisées : ' + e.message, true);
       else if (surErreur) surErreur(e);

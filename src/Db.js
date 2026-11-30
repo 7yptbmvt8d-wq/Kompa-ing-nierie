@@ -47,6 +47,18 @@ function Db_versionClasseur_(cleClasseur) {
   return v;
 }
 
+/**
+ * Calcul mémorisé le temps d'un appel (accueil : le prévisionnel servait 3 fois, les indicateurs 2 fois).
+ * Clé : nom + date demandée ; toute écriture dans le classeur vide la mémoire (Db_oublierMemoire_).
+ */
+function Calc_memo_(nom, quand, fn) {
+  var m = Db_cache_.calc || (Db_cache_.calc = {});
+  var cle = nom + '|' + (quand ? new Date(quand).getTime() : 'jour:' + Utilities.formatDate(new Date(), APP.FUSEAU, 'yyyy-MM-dd'));
+  if (Object.prototype.hasOwnProperty.call(m, cle)) return m[cle];
+  m[cle] = fn();
+  return m[cle];
+}
+
 function Db_nouvelleGeneration_() {
   return new Date().getTime().toString(36) + Math.random().toString(36).slice(2, 8);
 }
@@ -104,6 +116,7 @@ function Db_ecrireMemoire_(table, lignes) {
 /** Écriture en cours dans un classeur : plus de mise en mémoire pour cet appel ; génération changée après l'écriture. */
 function Db_oublierMemoire_(table) {
   Db_cache_.ecrits[table.classeur || 'SUIVI'] = true;
+  Db_cache_.calc = {}; // calculs mémorisés (prévisionnel, indicateurs) périmés
   (Db_cache_.aInvalider = Db_cache_.aInvalider || {})[table.classeur || 'SUIVI'] = true;
   var c = Db_memoire_();
   if (c) try { c.remove(Db_cleMemoire_(table)); } catch (e) { /* sans effet */ }
@@ -128,7 +141,7 @@ function Db_cle_(table) {
 
 function Db_viderCache_(table) {
   if (table) { delete Db_cache_.lignes[Db_cle_(table)]; delete Db_cache_.entetes[Db_cle_(table)]; }
-  else { Db_cache_.lignes = {}; Db_cache_.entetes = {}; Db_cache_.versions = {}; Db_cache_.ecrits = {}; }
+  else { Db_cache_.lignes = {}; Db_cache_.entetes = {}; Db_cache_.versions = {}; Db_cache_.ecrits = {}; Db_cache_.calc = {}; }
 }
 
 /** En-têtes d'une table (mémorisés pour l'exécution). */

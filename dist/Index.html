@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Kartes Affaires 1.14.0 — fichier généré par tools/build.js depuis src/. Ne pas modifier ici. -->
+<!-- Kartes Affaires 1.14.1 — fichier généré par tools/build.js depuis src/. Ne pas modifier ici. -->
 <html lang="fr">
 <head>
   <base target="_top">
@@ -391,6 +391,13 @@ textarea.courrier { font-family: var(--kompa-font-sans); font-size: var(--kompa-
 .table-bc td:nth-child(3) { width: 6rem; }
 .table-bc input.champ { width: 100%; min-width: 0; }
 .bpu-suppr { margin-left: auto; }
+.actu { position: fixed; left: 16px; bottom: 16px; z-index: 50; background: var(--kompa-ardoise); color: #fff; font-size: 13px; font-weight: 600;
+  padding: 6px 12px 6px 28px; border-radius: 999px; opacity: 0; transform: translateY(6px); transition: opacity .2s, transform .2s; pointer-events: none; }
+.actu::before { content: ''; position: absolute; left: 10px; top: 50%; width: 10px; height: 10px; margin-top: -5px; border-radius: 50%;
+  border: 2px solid rgba(255,255,255,.35); border-top-color: #fff; animation: actu-tourne .8s linear infinite; box-sizing: border-box; }
+.actu--visible { opacity: .95; transform: none; }
+@keyframes actu-tourne { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .actu::before { animation: none; } .actu { transition: none; } }
 #carte-tva { margin-bottom: var(--kompa-s5); }
 #carte-tva .jauge { margin: var(--kompa-s3) 0; }
 .tva-marche { margin-top: var(--kompa-s4); }
@@ -990,10 +997,22 @@ html[data-theme="neon"] .etape-ao[aria-selected="true"] { background: var(--komp
    * Affiche tout de suite la dernière version connue (si elle existe), puis la version fraîche
    * dès qu'elle arrive, si elle diffère et si aucune saisie n'est en cours.
    */
+  // Pastille « Actualisation… » : l'écran affiche les chiffres mémorisés pendant que le serveur répond
+  var actuEnCours = 0, actuMinuterie = null;
+  function actualisation(debut) {
+    actuEnCours = Math.max(0, actuEnCours + (debut ? 1 : -1));
+    var el = document.getElementById('ka-actu');
+    if (!el) { el = document.createElement('div'); el.id = 'ka-actu'; el.className = 'actu'; el.setAttribute('role', 'status'); el.textContent = 'Actualisation…'; document.body.appendChild(el); }
+    clearTimeout(actuMinuterie);
+    if (actuEnCours) actuMinuterie = setTimeout(function () { el.classList.add('actu--visible'); }, 400); // pas de clignotement si la réponse est rapide
+    else el.classList.remove('actu--visible');
+  }
+
   function charger(cle, nom, args, rendu, surErreur) {
     var jeton = jetonEcran;
     var ancien = lireMemoire(cle);
-    if (ancien) rendu(ancien, true);
+    if (ancien) { rendu(ancien, true); actualisation(true); }
+    var fini = function () { if (ancien) actualisation(false); };
     // Une lecture partie avant une modification est périmée : on relit (2 essais au plus) au lieu de l'afficher.
     var lire = function (essais) {
       var n = ecritures;
@@ -1003,11 +1022,13 @@ html[data-theme="neon"] .etape-ao[aria-selected="true"] { background: var(--komp
       });
     };
     return lire(2).then(function (frais) {
+      fini();
       if (!frais) return;
       ecrireMemoire(cle, frais);
       if (jeton !== jetonEcran) return; // écran quitté entre-temps
       if (!ancien || (JSON.stringify(frais) !== JSON.stringify(ancien) && !saisieEnCours())) rendu(frais, false);
     }).catch(function (e) {
+      fini();
       if (jeton !== jetonEcran) return;
       if (ancien) toast('Données non actualisées : ' + e.message, true);
       else if (surErreur) surErreur(e);
