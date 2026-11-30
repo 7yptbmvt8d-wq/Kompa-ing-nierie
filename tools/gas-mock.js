@@ -199,6 +199,11 @@ function creerEnvironnement(options = {}) {
       fetch: (url, opt) => {
         gas.UrlFetchApp.appels.push(url);
         if (/bdm\.insee\.fr/.test(url)) return inseeSimule(url, options);
+        // Version publiée sur GitHub (surveillance du déploiement) : options.versionDepot, sinon introuvable
+        if (/raw\.githubusercontent\.com/.test(url)) {
+          return options.versionDepot ? { getResponseCode: () => 200, getContentText: () => JSON.stringify({ version: options.versionDepot }) }
+            : { getResponseCode: () => 404, getContentText: () => '404: Not Found' };
+        }
         // API Qonto simulée : options.qonto = { factures: [...], cle: 'login:secret' }
         if (/thirdparty\.qonto\.com/.test(url)) {
           const q = options.qonto || { factures: [] };
@@ -327,6 +332,15 @@ function creerEnvironnement(options = {}) {
   };
 
   const contexte = vm.createContext(Object.assign({}, gas));
+  // Horloge simulée : options.maintenant (test qui dépend d'une date précise) ou KA_DATE_TEST (tools/test-dates.js)
+  // décale « maintenant » dans le code testé
+  const maintenant = options.maintenant || process.env.KA_DATE_TEST;
+  if (maintenant) {
+    vm.runInContext('(function () { var D = Date, decal = new D(' + JSON.stringify(maintenant) + ').getTime() - D.now();' +
+      ' function F() { var a = Array.prototype.slice.call(arguments); if (!(this instanceof F)) return new D(D.now() + decal).toString();' +
+      ' return a.length ? new (Function.prototype.bind.apply(D, [null].concat(a)))() : new D(D.now() + decal); }' +
+      ' F.prototype = D.prototype; F.now = function () { return D.now() + decal; }; F.UTC = D.UTC; F.parse = D.parse; Date = F; })();', contexte);
+  }
   if (options.dist) {
     // Version assemblée pour le copier-coller (dist/Code.gs)
     // Ordre de l'éditeur : Estimation.gs peut être chargé avant ou après Code.gs (options.ordre).

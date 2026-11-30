@@ -192,7 +192,7 @@ test('Qonto : connexion testée, factures et paiements récupérés, rattachemen
     inv({ id: 'q3', number: 'F-2027-003', header: 'Mission KI-2026-002 — TO1', issue_date: '2027-06-01', due_date: '2027-07-01', total_amount: { value: '12000.00' } }),
     inv({ id: 'q4', number: 'F-2027-004', purchase_order: 'KI-2026-002', issue_date: '2027-06-02', due_date: '2027-07-02', total_amount: { value: '100.00' }, status: 'canceled' })
   ];
-  const env = creerEnvironnement({ qonto: { cle: 'kompa-1234:secret', factures } });
+  const env = creerEnvironnement({ qonto: { cle: 'kompa-1234:secret', factures }, maintenant: '2026-11-25T09:00:00' }); // n° KI-2026-…
   const A = env.ctx;
   console.log = () => {};
   A.installer({ exercice: false });
@@ -668,7 +668,7 @@ test('CFE : non due avant la création, exonérée l\'année de création, moiti
 });
 
 test('planning de facturation : tranches au prorata des jours, facture au dernier livrable, paiement à 30 j, intérêts moratoires, CA prévisionnel', () => {
-  const env = creerEnvironnement();
+  const env = creerEnvironnement({ maintenant: '2027-02-01T09:00:00' }); // scénario daté de février 2027
   env.ctx.installer({ exercice: false });
   const A = env.ctx;
   const ok = (r) => { assert.ok(r.ok, r.erreur); return brut(r.data); };
@@ -1626,7 +1626,8 @@ test('API affaires : liste, création, mise à jour, statut et note', () => {
 const ECHANTILLON = JSON.parse(require('fs').readFileSync(require('path').join(__dirname, 'fixtures', 'boamp-echantillon.json'), 'utf8'));
 // Tests historiques sur un échantillon national : zone élargie et domaine bâtiment non exigé
 const veilleEnv = (opts = {}) => {
-  const env = creerEnvironnement(Object.assign({ boamp: ECHANTILLON }, opts));
+  // Échantillon BOAMP figé (novembre 2026) : la collecte tourne à une date fixe, sinon les avis seraient échus
+  const env = creerEnvironnement(Object.assign({ boamp: ECHANTILLON, maintenant: '2026-11-25T09:00:00' }, opts));
   env.ctx.installer({ exercice: false });
   env.ctx.Params_enregistrer('veille.hors_zone', 'oui');
   env.ctx.Params_enregistrer('veille.batiment_requis', 'non');
@@ -1949,8 +1950,11 @@ test('e-mail du matin : rubriques, objet, pas d\'envoi le week-end, récap du lu
   A.Db_inserer(A.TABLES.AVIS, { source: 'BOAMP', id_source: 'x4', acheteur: 'Ville de Lille', objet: 'AMO', zone: 'France — présentiel à vérifier', departement: '59', pre_score: 50, classement: 'possible', statut: 'nouveau', lien: 'https://www.boamp.fr/x4' });
   A.Db_inserer(A.TABLES.AVIS, { source: 'BOAMP', id_source: 'x3', acheteur: 'Ignoré', objet: 'AMO', zone: 'PACA-Corse', pre_score: 70, statut: 'ignoré', lien: 'https://www.boamp.fr/x3' });
   const m = brut(A.Email_construire(new Date()));
-  assert.deepStrictEqual(m.nombres, { remises: 1, avisPaca: 1, avisFrance: 2, echeances: 4, relances: 1 }); // relance « motifs » créée au passage en Perdue ; facture prévue à émettre (Facturation)
-  assert.match(m.sujet, /^Kartes Affaires — \d{2}\/\d{2}\/\d{4} — ⚠ Remise J-3 · 3 nouveaux avis · 4 échéances$/);
+  // Échéances du calendrier fiscal (CFE mi-décembre, déclaration de revenus en mai…) qui tombent par hasard dans la semaine
+  const calendrier = brut(A.Echeances_calculer(J(0), J(7), new Date())).filter((e) => e.type === 'Déclaration').length;
+  const nEch = 4 + calendrier;
+  assert.deepStrictEqual(m.nombres, { remises: 1, avisPaca: 1, avisFrance: 2, echeances: nEch, relances: 1 }); // relance « motifs » créée au passage en Perdue ; facture prévue à émettre (Facturation)
+  assert.match(m.sujet, new RegExp('^Kartes Affaires — \\d{2}/\\d{2}/\\d{4} — ⚠ Remise J-3 · 3 nouveaux avis · ' + nEch + ' échéances$'));
   assert.match(m.html, /\+ 1 autre avis « possible » hors PACA-Corse/);
   assert.doesNotMatch(m.html, /Ville de Lille/);
   assert.match(m.html, /Nouveaux avis PACA-Corse/);
@@ -2880,6 +2884,40 @@ test('veille : avis écartés notés avec leur motif, sans doublon, purgés apr�
   A.Veille_purgerEcartes_();
   assert.deepStrictEqual(brut(A.Db_lire(A.TABLES.AVIS_ECARTES).map((x) => x.id_source)), ['g2']);
 });
+
+test('surveillance : mise à jour bloquée (version GitHub plus récente depuis plus d\'une heure), sauvegarde en retard ou en échec', () => {
+  const env = creerEnvironnement({ versionDepot: '99.0.0', maintenant: '2026-12-01T09:00:00' });
+  const A = env.ctx;
+  A.installer({ exercice: false });
+  const t0 = new Date(2026, 11, 1, 9, 0);
+  // Écart vu pour la 1re fois : pas encore d'alerte (déploiement en cours)
+  assert.deepStrictEqual(brut(A.Surveillance_alertes_(t0)), []);
+  // 2 heures plus tard : alerte
+  const al = brut(A.Surveillance_alertes_(new Date(2026, 11, 1, 11, 0)));
+  assert.strictEqual(al.length, 1);
+  assert.strictEqual(al[0].cle, 'deploiement');
+  assert.match(al[0].texte, /v99\.0\.0 n'a pas pu être installée/);
+  assert.strictEqual(A.Surveillance_comparer_('1.10.2', '1.9.9'), 1);
+  assert.strictEqual(A.Surveillance_comparer_('1.10.0', '1.10.0'), 0);
+  // Version publiée identique : rien
+  const env2 = creerEnvironnement({ versionDepot: env2Version(), maintenant: '2026-12-01T09:00:00' });
+  env2.ctx.installer({ exercice: false });
+  assert.deepStrictEqual(brut(env2.ctx.Surveillance_alertes_(new Date(2026, 11, 1, 11, 0))), []);
+  // Sauvegarde : faite → rien ; 10 jours plus tard → alerte ; échec → alerte
+  env2.ctx.sauvegardeHebdo(); // horloge de l'app : 01/12/2026 9 h
+  assert.deepStrictEqual(brut(env2.ctx.Surveillance_alertes_(new Date(2026, 11, 1, 12))), []);
+  const plusTard = new Date(2026, 11, 11, 12);
+  const s = brut(env2.ctx.Surveillance_alertes_(plusTard));
+  assert.strictEqual(s[0].cle, 'sauvegarde');
+  assert.match(s[0].texte, /il y a 10 jours/);
+  env2.ctx.Surveillance_noterSauvegarde_('Quota Drive dépassé');
+  assert.match(brut(env2.ctx.Surveillance_alertes_(new Date(2026, 11, 1, 12)))[0].texte, /a échoué \(Quota Drive dépassé\)/);
+  // Dans l'état léger (accueil, téléphone) et dans l'e-mail du matin
+  env2.ctx.CacheService.getScriptCache().removeAll(['surveillance|' + env2.ctx.APP.VERSION]);
+  assert.strictEqual(brut(env2.ctx.Etat_leger_()).surveillance.length, 1);
+  assert.match(env2.ctx.Email_construire(new Date()).html, /fonctionnement de l'app/);
+});
+const env2Version = () => require('../package.json').version;
 
 test('fiche : chaque champ saisissable a une aide ; exemples transmis à l\'interface', () => {
   const env = creerEnvironnement();

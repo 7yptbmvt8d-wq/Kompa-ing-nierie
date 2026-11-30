@@ -130,7 +130,7 @@ function apiEtat() {
 
 /** État pour l'accueil : version, alertes de déploiement, dernière mise à jour automatique (sans relire les onglets). */
 function Etat_leger_() {
-  return { app: APP.NOM, version: APP.VERSION, alertes: Etat_alertes_(), majAuto: MiseAJour_dernier_() };
+  return { app: APP.NOM, version: APP.VERSION, alertes: Etat_alertes_(), majAuto: MiseAJour_dernier_(), surveillance: Surveillance_alertes_() };
 }
 
 function Etat_socle_() {
@@ -147,6 +147,7 @@ function Etat_socle_() {
       version: APP.VERSION,
       alertes: Etat_alertes_(),
       majAuto: MiseAJour_dernier_(),
+      surveillance: Surveillance_alertes_(),
       compte: Session.getEffectiveUser().getEmail(),
       classeur: { nom: classeur.getName(), url: classeur.getUrl() },
       onglets: onglets,

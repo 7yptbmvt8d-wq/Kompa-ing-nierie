@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Kartes Affaires 1.10.2 — fichier généré par tools/build.js depuis src/. Ne pas modifier ici. -->
+<!-- Kartes Affaires 1.11.0 — fichier généré par tools/build.js depuis src/. Ne pas modifier ici. -->
 <html lang="fr">
 <head>
   <base target="_top">
@@ -391,6 +391,9 @@ textarea.courrier { font-family: var(--kompa-font-sans); font-size: var(--kompa-
 .table-bc td:nth-child(3) { width: 6rem; }
 .table-bc input.champ { width: 100%; min-width: 0; }
 .bpu-suppr { margin-left: auto; }
+.bandeau--fermable { position: relative; padding-right: 2.6rem; }
+.bandeau__fermer { position: absolute; top: 6px; right: 6px; border: 0; background: none; cursor: pointer; font-size: 15px; color: var(--kompa-gris); padding: 4px 8px; border-radius: 6px; }
+.bandeau__fermer:hover, .bandeau__fermer:focus-visible { background: rgba(0,0,0,.06); color: var(--kompa-encre); }
 .ecartes { margin: var(--kompa-s5) 0; border: var(--kompa-filet-fin); border-radius: var(--kompa-radius); padding: var(--kompa-s2) var(--kompa-s4); }
 .ecartes > summary { cursor: pointer; font-weight: 600; padding: var(--kompa-s2) 0; }
 .table-ecartes { table-layout: fixed; width: 100%; }
@@ -1113,14 +1116,33 @@ html[data-theme="neon"] .etape-ao[aria-selected="true"] { background: var(--komp
       '</div>';
   }
 
+  // Encadré « Classeur complété » : 3 jours au plus (côté serveur), ou jusqu'à ce qu'on le ferme (mémorisé sur cet appareil)
+  function majAffichable(maj) {
+    if (!maj || !maj.changements || !maj.changements.length) return false;
+    try { return localStorage.getItem('ka.majVue') !== String(maj.date); } catch (e) { return true; }
+  }
+  function brancherMaj(zone, maj) {
+    var b = zone && zone.querySelector('[data-maj-fermer]');
+    if (b) b.addEventListener('click', function () {
+      try { localStorage.setItem('ka.majVue', String(maj.date)); } catch (e) { /* sans mémoire : masqué jusqu'au rechargement */ }
+      var p = b.closest('[data-maj-auto]'); if (p) p.remove();
+    });
+  }
+
   function rendreEtat(etat) {
     $('#pied').textContent = etat.app + ' · v' + etat.version;
     var zoneA = $('#alertes-deploiement');
     var maj = etat.majAuto;
-    if (zoneA) zoneA.innerHTML = (etat.alertes || []).map(function (a) {
-      return '<p class="bandeau bandeau--erreur" role="alert"><strong>Mise à jour incomplète.</strong> ' + esc(a) + '</p>';
-    }).join('') + (maj && maj.changements && maj.changements.length ? '<p class="bandeau">Classeur complété automatiquement pour la version ' + esc(maj.version) + ' le ' + esc(dateHeure(maj.date)) + ' : ' +
-      esc(maj.changements.join(' ; ')) + '. Rien n\'a été supprimé ni modifié.</p>' : '');
+    if (zoneA) {
+      zoneA.innerHTML = (etat.alertes || []).map(function (a) {
+        return '<p class="bandeau bandeau--erreur" role="alert"><strong>Mise à jour incomplète.</strong> ' + esc(a) + '</p>';
+      }).join('') + (etat.surveillance || []).map(function (s) {
+        return '<p class="bandeau bandeau--erreur" role="alert"><strong>' + (s.cle === 'sauvegarde' ? 'Sauvegarde.' : 'Mise à jour bloquée.') + '</strong> ' + esc(s.texte) + '</p>';
+      }).join('') + (majAffichable(maj) ? '<p class="bandeau bandeau--fermable" data-maj-auto>Classeur complété automatiquement (mise à jour v' + esc(maj.version) + ') le ' + esc(dateHeure(maj.date)) + ' : ' +
+        esc(maj.changements.join(' ; ')) + '. Rien n\'a été supprimé ni modifié. <span class="legende">Version de l\'app : en bas de page.</span>' +
+        '<button type="button" class="bandeau__fermer" data-maj-fermer aria-label="Masquer ce message" title="Masquer">✕</button></p>' : '');
+      brancherMaj(zoneA, maj);
+    }
     if (!$('#carte-etat') || !etat.onglets) return;
     var present = etat.onglets.filter(function (o) { return o.present; }).length;
     var ok = present === etat.onglets.length;
@@ -1138,6 +1160,8 @@ html[data-theme="neon"] .etape-ao[aria-selected="true"] { background: var(--komp
     var zone = $('#alertes-deploiement');
     if (zone) zone.innerHTML = (etat.alertes || []).map(function (a) {
       return '<p class="bandeau bandeau--erreur" role="alert"><strong>Mise à jour incomplète.</strong> ' + esc(a) + '</p>';
+    }).join('') + (etat.surveillance || []).map(function (s) {
+      return '<p class="bandeau bandeau--erreur" role="alert"><strong>' + (s.cle === 'sauvegarde' ? 'Sauvegarde.' : 'Mise à jour bloquée.') + '</strong> ' + esc(s.texte) + '</p>';
     }).join('');
   }
 
@@ -1383,7 +1407,7 @@ html[data-theme="neon"] .etape-ao[aria-selected="true"] { background: var(--komp
     appel: appel, $: $, $$: $$, esc: esc, toast: toast, titre: titre, bandeauErreur: bandeauErreur,
     dateHeure: dateHeure, euros: euros, ecrans: ECRANS, afficher: afficher,
     charger: charger, viderMemoire: viderMemoire, basculerVue: basculerVue, choisirTheme: choisirTheme, themeActuel: themeActuel,
-    rendreCompteur: rendreCompteur
+    rendreCompteur: rendreCompteur, majAffichable: majAffichable, brancherMaj: brancherMaj
   };
 
   // ——— Recherche rapide d'une affaire (Ctrl+K) ———
@@ -4757,6 +4781,8 @@ html[data-theme="neon"] .etape-ao[aria-selected="true"] { background: var(--komp
     // 1. Alertes : mise à jour incomplète, remises imminentes (J-3 à J0)
     var alertes = ((d.etat && d.etat.alertes) || []).map(function (a) {
       return '<div class="mob-alerte"><strong>Mise à jour incomplète.</strong> ' + esc(a) + '</div>';
+    }).join('') + ((d.etat && d.etat.surveillance) || []).map(function (s) {
+      return '<div class="mob-alerte"><div class="mob-alerte__tete">' + (s.cle === 'sauvegarde' ? 'Sauvegarde' : 'Mise à jour bloquée') + '</div><div>' + esc(s.texte) + '</div></div>';
     }).join('');
     // Paiements en retard (intérêts moratoires) et seuils de CA dépassés dans le prévisionnel
     alertes += ((d.alertes && d.alertes.retards) || []).map(function (r) {
@@ -4770,7 +4796,10 @@ html[data-theme="neon"] .etape-ao[aria-selected="true"] { background: var(--komp
       return '<div class="mob-alerte"><div class="mob-alerte__tete">Chiffre d\'affaires</div><div>' + esc(t) + '</div></div>';
     }).join('');
     var maj = d.etat && d.etat.majAuto;
-    if (maj && maj.changements && maj.changements.length) alertes += '<div class="mob-info">Classeur complété automatiquement (version ' + esc(maj.version) + ') : ' + esc(maj.changements.join(' ; ')) + '.</div>';
+    if (K.majAffichable ? K.majAffichable(maj) : (maj && maj.changements && maj.changements.length)) {
+      alertes += '<div class="mob-info bandeau--fermable" data-maj-auto>Classeur complété automatiquement (mise à jour v' + esc(maj.version) + ') : ' + esc(maj.changements.join(' ; ')) + '.' +
+        ' <span class="mob-legende">Version de l\'app : en bas de page.</span><button type="button" class="bandeau__fermer" data-maj-fermer aria-label="Masquer ce message">✕</button></div>';
+    }
     var remises = s.echeances.filter(function (e) { return e.type === 'Remise' && e.jours >= 0 && e.jours <= 3; });
     alertes += remises.map(function (e) {
       return '<div class="mob-alerte"><div class="mob-alerte__tete">Remise ' + esc(quand(e.jours)) + ' · <span class="mono">' + jour(e.date) + (e.heure ? ' avant ' + esc(e.heure) : '') + '</span></div>' +
@@ -4874,6 +4903,7 @@ html[data-theme="neon"] .etape-ao[aria-selected="true"] { background: var(--komp
         '<button type="button" class="mob-lien" data-theme-mobile>Thème : ' + (K.themeActuel() === 'neon' ? 'Néon Sunset' : 'Kartes') + '</button></p>' +
       '</div>';
 
+    if (K.brancherMaj) K.brancherMaj(el, maj);
     $('[data-actualiser]', el).addEventListener('click', function () { K.viderMemoire(); K.mobile(el); });
     $('[data-vue-ordinateur]', el).addEventListener('click', function () { K.basculerVue('ordinateur'); });
     $('[data-theme-mobile]', el).addEventListener('click', function () {

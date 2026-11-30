@@ -34,6 +34,8 @@
     // 1. Alertes : mise à jour incomplète, remises imminentes (J-3 à J0)
     var alertes = ((d.etat && d.etat.alertes) || []).map(function (a) {
       return '<div class="mob-alerte"><strong>Mise à jour incomplète.</strong> ' + esc(a) + '</div>';
+    }).join('') + ((d.etat && d.etat.surveillance) || []).map(function (s) {
+      return '<div class="mob-alerte"><div class="mob-alerte__tete">' + (s.cle === 'sauvegarde' ? 'Sauvegarde' : 'Mise à jour bloquée') + '</div><div>' + esc(s.texte) + '</div></div>';
     }).join('');
     // Paiements en retard (intérêts moratoires) et seuils de CA dépassés dans le prévisionnel
     alertes += ((d.alertes && d.alertes.retards) || []).map(function (r) {
@@ -47,7 +49,10 @@
       return '<div class="mob-alerte"><div class="mob-alerte__tete">Chiffre d\'affaires</div><div>' + esc(t) + '</div></div>';
     }).join('');
     var maj = d.etat && d.etat.majAuto;
-    if (maj && maj.changements && maj.changements.length) alertes += '<div class="mob-info">Classeur complété automatiquement (version ' + esc(maj.version) + ') : ' + esc(maj.changements.join(' ; ')) + '.</div>';
+    if (K.majAffichable ? K.majAffichable(maj) : (maj && maj.changements && maj.changements.length)) {
+      alertes += '<div class="mob-info bandeau--fermable" data-maj-auto>Classeur complété automatiquement (mise à jour v' + esc(maj.version) + ') : ' + esc(maj.changements.join(' ; ')) + '.' +
+        ' <span class="mob-legende">Version de l\'app : en bas de page.</span><button type="button" class="bandeau__fermer" data-maj-fermer aria-label="Masquer ce message">✕</button></div>';
+    }
     var remises = s.echeances.filter(function (e) { return e.type === 'Remise' && e.jours >= 0 && e.jours <= 3; });
     alertes += remises.map(function (e) {
       return '<div class="mob-alerte"><div class="mob-alerte__tete">Remise ' + esc(quand(e.jours)) + ' · <span class="mono">' + jour(e.date) + (e.heure ? ' avant ' + esc(e.heure) : '') + '</span></div>' +
@@ -151,6 +156,7 @@
         '<button type="button" class="mob-lien" data-theme-mobile>Thème : ' + (K.themeActuel() === 'neon' ? 'Néon Sunset' : 'Kartes') + '</button></p>' +
       '</div>';
 
+    if (K.brancherMaj) K.brancherMaj(el, maj);
     $('[data-actualiser]', el).addEventListener('click', function () { K.viderMemoire(); K.mobile(el); });
     $('[data-vue-ordinateur]', el).addEventListener('click', function () { K.basculerVue('ordinateur'); });
     $('[data-theme-mobile]', el).addEventListener('click', function () {

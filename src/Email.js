@@ -150,6 +150,11 @@ function Email_construire(quand, depuis) {
     return '<tr><td style="padding:8px 0;border-bottom:1px solid ' + C.filet + ';color:' + C.rouille + '">' + h(t) + '</td></tr>';
   }).join('') + '<tr><td style="padding:8px 0"><a href="' + h(url) + '#previsionnel" style="color:' + C.ardoise + '">Voir le CA prévisionnel</a></td></tr>');
   if (alerteEst) corps += section('Module Estimation', 1, '<tr><td style="padding:8px 0;color:' + C.rouille + '">' + h(alerteEst) + '</td></tr>');
+  var surveillance = [];
+  try { surveillance = Surveillance_alertes_(); } catch (e) { surveillance = []; }
+  if (surveillance.length) corps += section('À vérifier : fonctionnement de l\'app', surveillance.length, surveillance.map(function (s) {
+    return '<tr><td style="padding:8px 0;border-bottom:1px solid ' + C.filet + ';color:' + C.rouille + '">' + h(s.texte) + '</td></tr>';
+  }).join(''));
   var contenu = !!corps;
   var bilanVeille = Email_bilanVeille_(quand);
   if (!contenu) {
@@ -201,6 +206,7 @@ function Email_construire(quand, depuis) {
     .concat(contenu ? [] : ['Rien de nouveau depuis le dernier envoi.', bilanVeille.texte, ''])
     .concat(alertesPrev.length ? ['CA PRÉVISIONNEL : SEUIL DÉPASSÉ'].concat(alertesPrev.map(function (t) { return '- ' + t; })).concat(['']) : [])
     .concat(alerteEst ? ['MODULE ESTIMATION', '- ' + alerteEst, ''] : [])
+    .concat(surveillance.length ? ['À VÉRIFIER : FONCTIONNEMENT DE L\'APP'].concat(surveillance.map(function (s) { return '- ' + s.texte; })).concat(['']) : [])
     .concat(['Ouvrir l\'app : ' + url]).join('\n');
 
   return { sujet: sujet, html: html, texte: texte, contenu: contenu,

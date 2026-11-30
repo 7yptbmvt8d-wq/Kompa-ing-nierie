@@ -160,6 +160,7 @@ var PARAMETRES_DEFAUT = [
 
   // Application
   ['app.favicon_url', '', 'Icône de l\'onglet : URL publique se terminant par .png (vide = icône du kit)'],
+  ['app.url_version_depot', '', 'Surveillance du déploiement : adresse du package.json publié (vide = dépôt GitHub de l\'app ; « non » = désactivée)'],
   ['app.url', '', 'Adresse /exec de l\'app pour les liens de l\'e-mail (vide = détectée automatiquement)']
 ];
 

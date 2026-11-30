@@ -180,6 +180,16 @@ function Setup_declencheurs_(seulement) {
  * conserve les N dernières copies de chacun.
  */
 function sauvegardeHebdo() {
+  try {
+    Setup_sauvegarder_();
+    Surveillance_noterSauvegarde_();
+  } catch (e) {
+    Surveillance_noterSauvegarde_(e && e.message ? e.message : e);
+    throw e;
+  }
+}
+
+function Setup_sauvegarder_() {
   var dossier = Setup_dossierSauvegardes_();
   var horodatage = Utilities.formatDate(new Date(), APP.FUSEAU, 'yyyy-MM-dd');
   var aGarder = Params_nombre('sauvegarde.nb_copies', 8);
