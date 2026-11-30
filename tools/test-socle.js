@@ -2998,6 +2998,20 @@ test('numérotation des factures : doublon, trou, ordre des dates, prochain num�
   assert.strictEqual(brut(A.apiFinances()).data.numerotation.prochains[0].numero, 'F-2027-008');
 });
 
+test('téléphone : avis à trier dans l\'accueil (nouveaux, non échus, meilleurs scores, 8 au plus)', () => {
+  const env = creerEnvironnement();
+  const A = env.ctx;
+  A.installer({ exercice: false });
+  const av = (id, score, statut, dl, classement) => A.Db_inserer(A.TABLES.AVIS, { source: 'BOAMP', id_source: id, acheteur: 'Commune ' + id, objet: 'AMO ' + id,
+    pre_score: score, statut, classement: classement || 'possible', date_limite: dl, lien: 'https://www.boamp.fr/' + id });
+  av('a', 50, 'nouveau', J(10)); av('b', 80, 'nouveau', J(5), 'à étudier'); av('c', 90, 'ignoré', J(5));
+  av('d', 70, 'nouveau', J(-2)); av('e', 30, 'archivé', J(5), 'archivé'); av('f', 60, 'nouveau', '');
+  const v = brut(A.apiAccueil()).data.suivi.veille;
+  assert.strictEqual(v.total, 3);
+  assert.deepStrictEqual(v.avis.map((a) => a.acheteur), ['Commune b', 'Commune f', 'Commune a']);
+  assert.strictEqual(v.avis[0].lien, 'https://www.boamp.fr/b');
+});
+
 test('fiche : chaque champ saisissable a une aide ; exemples transmis à l\'interface', () => {
   const env = creerEnvironnement();
   env.ctx.installer({ exercice: false });

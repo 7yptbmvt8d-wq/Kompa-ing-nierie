@@ -656,6 +656,12 @@ body.mode-mobile main { padding: 0 var(--kompa-s4) calc(var(--kompa-s6) + env(sa
 .mob-plus[open] summary::after { transform: rotate(-135deg); margin-bottom: -4px; }
 .mob-plus[open] summary { margin-bottom: var(--kompa-s2); }
 .mob-carte { border-top: var(--kompa-filet-section); margin-top: var(--kompa-s5); padding-top: var(--kompa-s3); }
+.mob-avis__objet { margin: 4px 0 8px; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.mob-avis__actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.mob-avis__actions .mob-lien { padding: 0 var(--kompa-s2); min-height: 44px; display: inline-flex; align-items: center; }
+.mob-bouton { min-height: 44px; padding: 0 16px; border-radius: var(--kompa-radius-sm); border: var(--kompa-filet-fin); background: var(--kompa-blanc); color: var(--kompa-ardoise); font: inherit; font-size: 15px; font-weight: 600; cursor: pointer; }
+.mob-bouton--plein { background: var(--kompa-ardoise); border-color: var(--kompa-ardoise); color: #fff; }
+.mob-bouton:disabled { opacity: .6; }
 .mob-carte h2 { font-size: 17px; margin: 0 0 var(--kompa-s3); color: var(--kompa-ardoise); }
 .mob-liste { list-style: none; margin: 0; padding: 0; }
 .mob-liste li { padding: var(--kompa-s3) 0; border-bottom: var(--kompa-filet-fin); font-size: 15px; line-height: 1.4; }

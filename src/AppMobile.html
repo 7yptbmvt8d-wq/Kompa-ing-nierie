@@ -97,6 +97,19 @@
       : '<ul class="mob-liste">' + lignes.slice(0, 5).join('') + '</ul>' +
         (lignes.length > 5 ? '<details class="mob-plus"><summary>Voir les ' + (lignes.length - 5) + ' autres</summary><ul class="mob-liste">' + lignes.slice(5).join('') + '</ul></details>' : '');
 
+    // 3 bis. Veille : avis à trier (Étudier / Ignorer depuis le téléphone)
+    var v = s.veille || { total: 0, avis: [] };
+    var veille = !v.avis.length ? '<p class="mob-vide">Aucun avis à trier.</p>'
+      : '<ul class="mob-liste">' + v.avis.map(function (a) {
+          return '<li data-mob-avis="' + esc(a.id) + '"><div class="mob-ligne__tete"><span><span class="score score--' + (a.classement === 'à étudier' ? 'haut' : 'moyen') + ' mono">' + a.pre_score + '</span> ' +
+            '<strong>' + esc(a.acheteur) + '</strong>' + (a.departement ? ' <span class="mob-legende">(' + esc(a.departement) + ')</span>' : '') + '</span>' +
+            (a.date_limite ? '<span class="mono mob-legende">' + jour(a.date_limite) + '</span>' : '') + '</div>' +
+            '<div class="mob-avis__objet">' + esc(a.objet) + '</div>' +
+            '<div class="mob-avis__actions"><button type="button" class="mob-bouton mob-bouton--plein" data-mob-etudier="' + esc(a.id) + '">Étudier</button>' +
+              '<button type="button" class="mob-bouton" data-mob-ignorer="' + esc(a.id) + '">Ignorer</button>' +
+              (a.lien ? '<a class="mob-lien" href="' + esc(a.lien) + '" target="_blank" rel="noopener">Voir l\'avis</a>' : '') + '</div></li>';
+        }).join('') + '</ul>' + (v.total > v.avis.length ? '<p class="mob-legende">+ ' + (v.total - v.avis.length) + ' autre(s) sur ordinateur (écran Veille).</p>' : '');
+
     // 4. Chiffre d'affaires : jauge et jalons en liste
     var echelle = Math.max(ca.engage, Math.max.apply(null, ca.jalons.map(function (j) { return j.seuil; }).concat([1]))) * 1.02;
     var pc = function (v) { return Math.min(v / echelle * 100, 100).toFixed(2) + '%'; };
@@ -142,6 +155,7 @@
         '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66M20 4v5h-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>' +
       alertes + tuiles +
       carte('À faire cette semaine' + (K.semaine ? ' · S' + K.semaine(maintenant) : ''), aFaire, 'mob-afaire') +
+      carte('Veille · ' + (v.total ? v.total + ' avis à trier' : 'à jour'), veille, 'mob-veille') +
       carte('Chiffre d\'affaires ' + ca.annee, caBloc, 'mob-ca') +
       (d.previsionnel ? carte('CA prévisionnel', '<ul class="mob-liste mob-liste--serree">' + d.previsionnel.annees.slice(0, 3).map(function (an) {
         var micro = an.seuils.filter(function (s) { return s.cle === 'seuil.micro_plafond'; })[0];
@@ -163,6 +177,26 @@
       '</div>';
 
     if (K.brancherMaj) K.brancherMaj(el, maj);
+    // Veille : tri depuis le téléphone (l'avis disparaît de la liste ; la fiche se complète sur ordinateur)
+    var retirer = function (id) {
+      var li = el.querySelector('[data-mob-avis="' + id + '"]'); if (li) li.remove();
+      v.avis = v.avis.filter(function (a) { return a.id !== id; }); v.total = Math.max(0, v.total - 1);
+      var h2 = el.querySelector('#mob-veille h2'); if (h2) h2.textContent = 'Veille · ' + (v.total ? v.total + ' avis à trier' : 'à jour');
+    };
+    Array.prototype.forEach.call(el.querySelectorAll('[data-mob-ignorer]'), function (b) {
+      b.addEventListener('click', function () {
+        var id = b.getAttribute('data-mob-ignorer'); b.disabled = true;
+        K.appel('apiAvisStatut', id, 'ignoré').then(function () { retirer(id); K.toast('Avis ignoré.'); })
+          .catch(function (e) { b.disabled = false; K.toast(e.message, true); });
+      });
+    });
+    Array.prototype.forEach.call(el.querySelectorAll('[data-mob-etudier]'), function (b) {
+      b.addEventListener('click', function () {
+        var id = b.getAttribute('data-mob-etudier'); b.disabled = true; b.textContent = 'Création…';
+        K.appel('apiAvisEtudier', id).then(function (a) { retirer(id); K.toast('Affaire ' + a.id + ' créée (En étude) : à compléter sur ordinateur.'); })
+          .catch(function (e) { b.disabled = false; b.textContent = 'Étudier'; K.toast(e.message, true); });
+      });
+    });
     $('[data-actualiser]', el).addEventListener('click', function () { K.viderMemoire(); K.mobile(el); });
     $('[data-vue-ordinateur]', el).addEventListener('click', function () { K.basculerVue('ordinateur'); });
     $('[data-theme-mobile]', el).addEventListener('click', function () {

@@ -1,4 +1,4 @@
-/* Kartes Affaires 1.14.1 — fichier généré par tools/build.js depuis src/. Ne pas modifier ici. */
+/* Kartes Affaires 1.15.0 — fichier généré par tools/build.js depuis src/. Ne pas modifier ici. */
 
 // ════════ Setup.js ════════
 
@@ -1560,7 +1560,28 @@ function Suivi_accueil_() {
   var auj = aujourdhui_();
   return {
     echeances: Echeances_calculer(auj, ajouterJours_(auj, 7)).map(echeanceClient_),
-    relances: Relances_aFaire().map(relanceClient_)
+    relances: Relances_aFaire().map(relanceClient_),
+    veille: Suivi_veille_(auj)
+  };
+}
+
+/**
+ * Avis à trier (vue téléphone) : nouveaux, à étudier ou possibles, non échus ; meilleurs scores d'abord.
+ * { total, avis: [8 au plus, champs utiles seulement] }
+ */
+function Suivi_veille_(auj) {
+  var liste = Db_lire(TABLES.AVIS).filter(function (a) {
+    if (a.statut !== 'nouveau' || a.classement === 'archivé') return false;
+    var dl = date_(a.date_limite);
+    return !dl || aujourdhui_(dl) >= auj;
+  }).sort(function (x, y) { return (Number(y.pre_score) || 0) - (Number(x.pre_score) || 0); });
+  return {
+    total: liste.length,
+    avis: liste.slice(0, 8).map(function (a) {
+      var dl = date_(a.date_limite);
+      return { id: String(a.id), acheteur: String(a.acheteur || ''), departement: String(a.departement || ''), objet: String(a.objet || '').slice(0, 220),
+        date_limite: dl ? jourIso_(dl) : '', pre_score: Number(a.pre_score) || 0, classement: String(a.classement || ''), lien: String(a.lien || ''), source: String(a.source || '') };
+    })
   };
 }
 
@@ -1908,7 +1929,7 @@ function arrondi_(n) {
 var APP = {
   NOM: 'Kartes Affaires',
   ENTREPRISE: 'Kartes Ingénierie',
-  VERSION: '1.14.1',
+  VERSION: '1.15.0',
   CLASSEUR: 'Kartes Affaires — données',
   DOSSIER_SAUVEGARDES: 'Kartes Affaires — sauvegardes',
   ANCIEN_NOM: 'Kompa', // nom d'avant le 22/11/2026 : fichiers et dossiers renommés par la mise à jour automatique
