@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Kartes Affaires 1.10.0 — fichier généré par tools/build.js depuis src/. Ne pas modifier ici. -->
+<!-- Kartes Affaires 1.10.1 — fichier généré par tools/build.js depuis src/. Ne pas modifier ici. -->
 <html lang="fr">
 <head>
   <base target="_top">
@@ -1087,7 +1087,9 @@ html[data-theme="neon"] .etape-ao[aria-selected="true"] { background: var(--komp
         '#finances/encaissements', 'Voir', true);
     });
     ((d.alertes && d.alertes.seuils) || []).forEach(function (t) {
-      h += alerte('CA', esc(t), '', '#finances/previsionnel', 'Prévisionnel', true);
+      // Dépassement seulement si les offres déposées sont gagnées : bandeau discret (rien de certain)
+      var potentiel = /si les offres déposées sont gagnées/.test(t);
+      h += alerte('CA', esc(t), potentiel ? 'Potentiel seulement : à anticiper si vous gagnez.' : '', '#finances/previsionnel', 'Prévisionnel', !potentiel);
     });
     $('#alertes-accueil').innerHTML = h;
   }

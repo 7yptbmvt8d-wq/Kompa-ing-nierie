@@ -1,4 +1,4 @@
-/* Kartes Affaires 1.10.0 — fichier généré par tools/build.js depuis src/. Ne pas modifier ici. */
+/* Kartes Affaires 1.10.1 — fichier généré par tools/build.js depuis src/. Ne pas modifier ici. */
 
 // ════════ Setup.js ════════
 
@@ -1898,7 +1898,7 @@ function arrondi_(n) {
 var APP = {
   NOM: 'Kartes Affaires',
   ENTREPRISE: 'Kartes Ingénierie',
-  VERSION: '1.10.0',
+  VERSION: '1.10.1',
   CLASSEUR: 'Kartes Affaires — données',
   DOSSIER_SAUVEGARDES: 'Kartes Affaires — sauvegardes',
   ANCIEN_NOM: 'Kompa', // nom d'avant le 22/11/2026 : fichiers et dossiers renommés par la mise à jour automatique
@@ -5239,18 +5239,31 @@ function Previsionnel_ca(quand) {
   return { anneeCourante: anneeCourante, annees: lignes, affaires: affaires, seuils: seuils, alertePct: alerte * 100 };
 }
 
-/** Années à venir dont le CA certain dépasse un seuil (pour l'e-mail du matin) : [« 2027 : Plafond micro-entreprise dépassé (…) »]. */
+/**
+ * Alertes de seuil (accueil, e-mail du matin). Seuil le plus élevé dépassé de chaque année.
+ *  - CA certain : une alerte par année (« 2027 : Plafond micro-entreprise dépassé — … prévus pour … »).
+ *  - Seulement si les offres déposées sont gagnées : regroupées par seuil sur une ligne
+ *    (« 2027 à 2030 : Franchise de TVA dépassé si les offres déposées sont gagnées — jusqu'à … par an pour … »).
+ */
 function Previsionnel_alertes_(quand) {
   var p = Previsionnel_ca(quand);
-  var out = [];
+  var out = [], potentiels = {}, ordre = [];
+  var plusHaut = function (liste) { return liste.slice().sort(function (x, y) { return y.seuil - x.seuil; })[0]; };
   p.annees.forEach(function (an) {
-    var dep = an.seuils.filter(function (s) { return s.etat === 'depasse'; });
-    var pire = dep[dep.length - 1];
-    if (pire) out.push(an.annee + ' : ' + pire.libelle + ' dépassé — ' + Courriers_euros_(an.certain) + ' prévus pour ' + Courriers_euros_(pire.seuil));
-    else {
-      var pot = an.seuils.filter(function (s) { return s.etatTotal === 'depasse'; }).pop();
-      if (pot) out.push(an.annee + ' : ' + pot.libelle + ' dépassé si les offres déposées sont gagnées — ' + Courriers_euros_(an.total) + ' pour ' + Courriers_euros_(pot.seuil));
-    }
+    var pire = plusHaut(an.seuils.filter(function (s) { return s.etat === 'depasse'; }));
+    if (pire) { out.push(an.annee + ' : ' + pire.libelle + ' dépassé — ' + Courriers_euros_(an.certain) + ' prévus pour ' + Courriers_euros_(pire.seuil)); return; }
+    var pot = plusHaut(an.seuils.filter(function (s) { return s.etatTotal === 'depasse'; }));
+    if (!pot) return;
+    if (!potentiels[pot.cle]) { potentiels[pot.cle] = { s: pot, annees: [], max: 0 }; ordre.push(pot.cle); }
+    potentiels[pot.cle].annees.push(an.annee);
+    potentiels[pot.cle].max = Math.max(potentiels[pot.cle].max, an.total);
+  });
+  ordre.forEach(function (cle) {
+    var g = potentiels[cle], a = g.annees;
+    var suite = a.every(function (x, i) { return !i || x === a[i - 1] + 1; });
+    var quand = a.length === 1 ? String(a[0]) : suite ? a[0] + ' à ' + a[a.length - 1] : a.join(', ');
+    out.push(quand + ' : ' + g.s.libelle + ' dépassé si les offres déposées sont gagnées — ' +
+      (a.length > 1 ? 'jusqu\'à ' + Courriers_euros_(g.max) + ' par an' : Courriers_euros_(g.max)) + ' pour ' + Courriers_euros_(g.s.seuil));
   });
   return out;
 }

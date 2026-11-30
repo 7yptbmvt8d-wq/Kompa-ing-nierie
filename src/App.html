@@ -191,7 +191,9 @@
         '#finances/encaissements', 'Voir', true);
     });
     ((d.alertes && d.alertes.seuils) || []).forEach(function (t) {
-      h += alerte('CA', esc(t), '', '#finances/previsionnel', 'Prévisionnel', true);
+      // Dépassement seulement si les offres déposées sont gagnées : bandeau discret (rien de certain)
+      var potentiel = /si les offres déposées sont gagnées/.test(t);
+      h += alerte('CA', esc(t), potentiel ? 'Potentiel seulement : à anticiper si vous gagnez.' : '', '#finances/previsionnel', 'Prévisionnel', !potentiel);
     });
     $('#alertes-accueil').innerHTML = h;
   }

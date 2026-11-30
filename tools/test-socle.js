@@ -2406,8 +2406,8 @@ test('accord-cadre déposé : DQE sur 4 ans réparti par période, part estimée
   assert.match(af.source, /réparti sur 4 périodes, part estimée 50 % \(2 titulaires, cascade\), début estimé/);
   assert.strictEqual((p.annees.find((x) => x.annee === 2026) || { potentiel: 0 }).potentiel, 0);
   const al = brut(A.Previsionnel_alertes_(quand));
-  assert.ok(al.every((x) => !/^2026|Plafond micro/.test(x)), al.join(' | '));
-  assert.match(al[0], /^2027 : Franchise de TVA dépassé si les offres déposées sont gagnées — 40\s256,25/);
+  assert.strictEqual(al.length, 1, al.join(' | '));
+  assert.match(al[0], /^2027 à 2030 : Franchise de TVA dépassé si les offres déposées sont gagnées — jusqu'à 40\s256,25\s€ par an pour 37\s500/);
   // Classé 1er en cascade : 100 % ; part saisie : prioritaire
   A.Affaires_maj(id, { rang: 1 });
   assert.strictEqual(brut(A.AC_potentiel_(A.Affaires_get_(id), quand))[2027], 80512.5);
