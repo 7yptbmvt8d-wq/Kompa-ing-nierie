@@ -130,6 +130,33 @@ function Drive_dossierAffaireOuCreer_(a) {
   return Drive_dossierAffaire_(Affaires_get_(a.id));
 }
 
+/**
+ * Dossier d'un marché subséquent : « 04 Offre / MS-05 — Objet » dans le dossier de l'accord-cadre (créé par l'app
+ * à la saisie de la consultation ; retrouvé par son n° si l'objet a changé). Renvoie l'URL, '' si Drive est désactivé.
+ */
+function Drive_dossierSubsequent_(idAffaire, numero, objet) {
+  if (Params_texte('drive.actif', 'oui').toLowerCase() !== 'oui') return '';
+  var a = Affaires_get_(idAffaire);
+  var dossier = Drive_dossierAffaireOuCreer_(a);
+  var nomOffre = Params_liste('drive.sous_dossiers_go').filter(function (n) { return /offre/i.test(n); })[0] || '04 Offre';
+  var offre = Drive_sousDossier_(dossier, nomOffre);
+  var it = offre.getFolders(), prefixe = String(numero).toUpperCase() + ' ';
+  while (it.hasNext()) {
+    var d = it.next();
+    if ((String(d.getName()).toUpperCase() + ' ').indexOf(prefixe) === 0) return d.getUrl();
+  }
+  var propre = String(objet || '').replace(/[\\/:*?"<>|#%]+/g, ' ').replace(/\s+/g, ' ').trim();
+  if (propre.length > 60) propre = propre.slice(0, 59).trim() + '…';
+  return offre.createFolder(numero + (propre ? ' — ' + propre : '')).getUrl();
+}
+
+/** Sous-dossiers d'un dossier d'étape (dossiers des marchés subséquents), hors « Archives ». */
+function Drive_sousDossiers_(d) {
+  var out = [], it = d.getFolders();
+  while (it.hasNext()) { var s = it.next(); if (!/^archives$/i.test(String(s.getName()).trim())) out.push(s); }
+  return out;
+}
+
 function Drive_fichiers_(dossier) {
   var liste = [], it = dossier.getFiles();
   while (it.hasNext()) {
@@ -156,6 +183,10 @@ function Drive_pieces(idAffaire) {
     var d = it.next();
     var et = etapes[d.getName()] || { etape: '', rang: -1 };
     dossiers.push({ nom: d.getName(), url: d.getUrl(), fichiers: Drive_fichiers_(d), etape: et.etape, rang: et.rang });
+    // Dossiers des marchés subséquents (un niveau de plus), rangés avec leur dossier d'étape
+    if (et.etape) Drive_sousDossiers_(d).forEach(function (s) {
+      dossiers.push({ nom: d.getName() + '/' + s.getName(), url: s.getUrl(), fichiers: Drive_fichiers_(s), etape: et.etape, rang: et.rang });
+    });
   }
   dossiers.sort(function (x, y) { return x.nom < y.nom ? -1 : x.nom > y.nom ? 1 : 0; });
   var racine = Drive_fichiers_(dossier);
@@ -178,7 +209,8 @@ function Drive_deposer(idAffaire, sousDossier, fichier) {
   }
   var dossier = Drive_dossierAffaireOuCreer_(a);
   var nomDossier = String(sousDossier || '').trim();
-  var cible = nomDossier ? Drive_sousDossier_(dossier, nomDossier) : dossier;
+  var cible = dossier;
+  nomDossier.split('/').map(function (x) { return x.trim(); }).filter(String).forEach(function (n) { cible = Drive_sousDossier_(cible, n); });
   var nom = Drive_nomLibre_(cible, String(fichier.nom).replace(/[\\/]+/g, ' ').trim());
   var cree = cible.createFile(Utilities.newBlob(octets, fichier.type || 'application/octet-stream', nom));
   Affaires_ajouterNote(a.id, 'Pièce déposée : ' + (nomDossier ? nomDossier + ' / ' : '') + nom);
@@ -201,7 +233,11 @@ function Drive_supprimer(idAffaire, idFichier) {
   };
   chercher(dossier, '');
   var sd = dossier.getFolders();
-  while (!trouve && sd.hasNext()) { var d = sd.next(); chercher(d, d.getName()); }
+  while (!trouve && sd.hasNext()) {
+    var d = sd.next();
+    chercher(d, d.getName());
+    if (!trouve) Drive_sousDossiers_(d).forEach(function (s) { if (!trouve) chercher(s, d.getName() + '/' + s.getName()); });
+  }
   if (!trouve) throw new Error('Fichier introuvable dans le dossier de l\'affaire (déjà supprimé ou déplacé ?).');
   var nom = trouve.getName();
   try {

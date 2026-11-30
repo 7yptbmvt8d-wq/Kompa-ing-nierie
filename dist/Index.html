@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Kartes Affaires 1.16.0 — fichier généré par tools/build.js depuis src/. Ne pas modifier ici. -->
+<!-- Kartes Affaires 1.16.1 — fichier généré par tools/build.js depuis src/. Ne pas modifier ici. -->
 <html lang="fr">
 <head>
   <base target="_top">
@@ -2340,7 +2340,8 @@ html[data-theme="neon"] .etape-ao[aria-selected="true"] { background: var(--komp
         act += '<button type="button" class="bouton bouton--petit bouton--discret" data-ms-modifier="' + esc(m.id) + '">Modifier</button>' +
           '<button type="button" class="bouton bouton--petit bouton--discret" data-ms-suppr="' + esc(m.id) + '" data-numero="' + esc(m.numero) + '">Supprimer</button>';
       }
-      return '<tr data-ms="' + esc(m.id) + '"><td class="mono">' + esc(m.numero) + '</td><td>' + esc(m.objet) + (m.statut === 'à remettre' && m.pieces ? '' : '') + '</td><td>' + remise + '</td>' +
+      return '<tr data-ms="' + esc(m.id) + '"><td class="mono">' + esc(m.numero) + '</td><td>' + esc(m.objet) +
+          (m.lien_dossier ? '<div class="legende"><a href="' + esc(m.lien_dossier) + '" target="_blank" rel="noopener" data-externe>Dossier ' + esc(m.numero) + ' ↗</a> (04 Offre)</div>' : '') + '</td><td>' + remise + '</td>' +
         '<td class="num mono">' + (m.montant_offre ? K.euros(m.montant_offre) : '<span class="vide">—</span>') + '</td>' +
         '<td><span class="statut ' + (ETATS_MS[m.statut] || 'statut--neutre') + '">' + esc(m.statut === 'à remettre' ? 'offre à remettre' : m.statut === 'remis' ? 'offre remise' : m.statut) + '</span>' +
           (detail ? '<div class="legende">' + detail + '</div>' : '') + '</td><td class="ms-actions">' + act + '</td></tr>';
@@ -2373,7 +2374,7 @@ html[data-theme="neon"] .etape-ao[aria-selected="true"] { background: var(--komp
         (m.statut === 'gagné' ? '<div class="champ-bloc"><label for="ms-notifie">Montant notifié HT (€)</label><input class="champ mono num" id="ms-notifie" data-champ="montant_notifie" inputmode="decimal" value="' + esc(m.montant_notifie ? decimal(m.montant_notifie) : '') + '"></div>' +
           '<div class="champ-bloc"><label for="ms-notif">Notifié le</label><input class="champ" type="date" id="ms-notif" data-champ="date_notification" value="' + esc(m.date_notification) + '"></div>' +
           '<div class="champ-bloc"><label for="ms-fin">Fin d\'exécution</label><input class="champ" type="date" id="ms-fin" data-champ="date_fin" value="' + esc(m.date_fin) + '"></div>' : '') + '</div>' : '') +
-      '<p class="legende">La remise s\'affiche dans l\'échéancier et l\'e-mail du matin (J-3 en tête).</p>';
+      '<p class="legende">La remise s\'affiche dans l\'échéancier et l\'e-mail du matin (J-3 en tête).' + (m ? '' : ' L\'app crée le dossier « 04 Offre / ' + esc(f.accordCadre.prochainNumero) + ' — objet » dans le Drive de l\'accord-cadre : déposez-y les pièces de la consultation (Documents).') + '</p>';
     dialogue(m ? 'Marché subséquent ' + m.numero : 'Consultation subséquente reçue', corps, m ? 'Enregistrer' : 'Ajouter', function (form) {
       var champs = lireChamps(form);
       return (m ? K.appel('apiMsMaj', a.id, m.id, champs) : K.appel('apiMsAjouter', a.id, champs)).then(function (fiche) {

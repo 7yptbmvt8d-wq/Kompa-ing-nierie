@@ -3026,13 +3026,27 @@ test('accord-cadre à marchés subséquents : consultation reçue, remise (éch�
   let f = ok(A.apiMsAjouter(id, { objet: 'Programme — maison de santé', date_limite: '2027-03-12', heure_limite: '12h', pieces: 'Note méthodologique, prix' }));
   let ms = f.accordCadre.subsequents.liste;
   assert.deepStrictEqual([ms[0].numero, ms[0].statut, ms[0].heure_limite], ['MS-01', 'à remettre', '12:00']);
+  // Dossier Drive « 04 Offre / MS-01 — Programme — maison de santé », visible et utilisable dans Documents
+  assert.ok(ms[0].lien_dossier);
+  const pieces = brut(A.Drive_pieces(id));
+  const dMs = pieces.dossiers.find((d) => /^04 Offre\/MS-01 — Programme — maison de santé$/.test(d.nom));
+  assert.ok(dMs, pieces.dossiers.map((d) => d.nom).join(' | '));
+  assert.strictEqual(dMs.etape, 'go');
+  const dep = brut(A.Drive_deposer(id, '04 Offre/MS-01 — Programme — maison de santé', { nom: 'RC MS-01.pdf', type: 'application/pdf', donnees: A.Utilities.base64Encode('x') }));
+  assert.strictEqual(dep.dossier, '04 Offre/MS-01 — Programme — maison de santé');
+  assert.strictEqual(brut(A.Drive_pieces(id)).dossiers.find((d) => d.nom === dMs.nom).fichiers.length, 1);
+  const idFichier = brut(A.Drive_pieces(id)).dossiers.find((d) => d.nom === dMs.nom).fichiers[0].id;
+  assert.strictEqual(brut(A.Drive_supprimer(id, idFichier)).dossier, dMs.nom);
+  // Modification : le dossier est conservé (pas de doublon)
+  ok(A.apiMsMaj(id, ms[0].id, { objet: 'Programme — maison de santé (révisé)' }));
+  assert.strictEqual(brut(A.AC_subsequents(id))[0].lien_dossier, ms[0].lien_dossier);
   assert.strictEqual(f.accordCadre.prochainNumero, 'MS-02');
   assert.match(brut(A.apiMsAjouter(id, { numero: 'ms-01', objet: 'x' })).erreur, /existe déjà/);
   assert.match(brut(A.apiMsAjouter(id, { objet: '' })).erreur, /Objet/);
   // Échéancier et e-mail du matin : remise J-2
   const ech = brut(A.Echeances_calculer(new Date(2027, 2, 10), new Date(2027, 2, 20), new Date(2027, 2, 10))).filter((e) => e.type === 'Remise');
   assert.strictEqual(ech.length, 1);
-  assert.match(ech[0].libelle, /^Remise MS-01 — Programme — maison de santé avant 12:00/);
+  assert.match(ech[0].libelle, /^Remise MS-01 — Programme — maison de santé \(révisé\) avant 12:00/);
   assert.match(A.Email_construire(new Date(2027, 2, 10)).html, /marché subséquent — pièces : Note méthodologique, prix/);
   // Offre remise : potentiel pondéré (pas encore de résultat → chance générale 30 %)
   const id1 = ms[0].id;

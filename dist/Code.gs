@@ -1,4 +1,4 @@
-/* Kartes Affaires 1.16.0 — fichier généré par tools/build.js depuis src/. Ne pas modifier ici. */
+/* Kartes Affaires 1.16.1 — fichier généré par tools/build.js depuis src/. Ne pas modifier ici. */
 
 // ════════ Setup.js ════════
 
@@ -265,7 +265,7 @@ function AC_subsequents(idAffaire) {
         date_reception: iso(m.date_reception), date_limite: iso(m.date_limite), heure_limite: String(m.heure_limite || ''), pieces: String(m.pieces || ''),
         montant_offre: arrondi_(montant_(m.montant_offre)), statut: MS_STATUTS.indexOf(String(m.statut)) >= 0 ? String(m.statut) : 'à remettre',
         date_notification: iso(m.date_notification), montant_notifie: arrondi_(montant_(m.montant_notifie)), date_fin: iso(m.date_fin),
-        rang: Number(m.rang) || null, prix_retenu: arrondi_(montant_(m.prix_retenu)), commentaire: String(m.commentaire || '') };
+        rang: Number(m.rang) || null, prix_retenu: arrondi_(montant_(m.prix_retenu)), commentaire: String(m.commentaire || ''), lien_dossier: String(m.lien_dossier || '') };
     })
     .sort(function (x, y) { return y.numero.localeCompare(x.numero, 'fr', { numeric: true }); });
 }
@@ -328,6 +328,14 @@ function AC_msValider_(idAffaire, champs, idExclu) {
 
 function AC_msAjouter(idAffaire, champs) {
   var m = Db_inserer(TABLES.SUBSEQUENTS, AC_msValider_(idAffaire, champs || {}, ''));
+  // Dossier Drive du subséquent (04 Offre / MS-05 — Objet) : une erreur Drive ne bloque pas la saisie
+  try {
+    var url = Drive_dossierSubsequent_(idAffaire, m.numero, m.objet);
+    if (url) m = Db_maj(TABLES.SUBSEQUENTS, m.id, { lien_dossier: url });
+  } catch (e) {
+    console.error('Dossier Drive ' + m.numero + ' : ' + e.message);
+    Affaires_ajouterNote(idAffaire, 'Dossier Drive du marché subséquent ' + m.numero + ' non créé : ' + e.message);
+  }
   var dl = date_(m.date_limite);
   Affaires_ajouterNote(idAffaire, 'Marché subséquent ' + m.numero + ' reçu : ' + m.objet + (dl ? ' — remise le ' + Utilities.formatDate(dl, APP.FUSEAU, 'dd/MM/yyyy') + (m.heure_limite ? ' avant ' + m.heure_limite : '') : ''));
   return m;
@@ -340,6 +348,7 @@ function AC_msMaj(idAffaire, idMs, champs) {
   ['montant_offre', 'montant_notifie', 'prix_retenu'].forEach(function (k) { if (fusion[k] === 0) fusion[k] = ''; });
   if (fusion.rang === null) fusion.rang = '';
   var v = AC_msValider_(idAffaire, fusion, String(idMs));
+  v.lien_dossier = actuel.lien_dossier;
   var m = Db_maj(TABLES.SUBSEQUENTS, idMs, v);
   if (champs && champs.statut && champs.statut !== actuel.statut) {
     var lib = { 'remis': 'offre remise' + (v.montant_offre ? ' (' + Courriers_euros_(v.montant_offre) + ' HT)' : ''),
@@ -2080,7 +2089,7 @@ function arrondi_(n) {
 var APP = {
   NOM: 'Kartes Affaires',
   ENTREPRISE: 'Kartes Ingénierie',
-  VERSION: '1.16.0',
+  VERSION: '1.16.1',
   CLASSEUR: 'Kartes Affaires — données',
   DOSSIER_SAUVEGARDES: 'Kartes Affaires — sauvegardes',
   ANCIEN_NOM: 'Kompa', // nom d'avant le 22/11/2026 : fichiers et dossiers renommés par la mise à jour automatique
@@ -2253,7 +2262,7 @@ var TABLES = {
     cle: 'id',
     prefixe: 'MS',
     colonnes: ['id', 'id_affaire', 'numero', 'objet', 'date_reception', 'date_limite', 'heure_limite', 'pieces', 'montant_offre', 'statut',
-      'date_notification', 'montant_notifie', 'date_fin', 'rang', 'prix_retenu', 'commentaire'],
+      'date_notification', 'montant_notifie', 'date_fin', 'rang', 'prix_retenu', 'commentaire', 'lien_dossier'],
     nombres: ['montant_offre', 'montant_notifie', 'rang', 'prix_retenu'],
     texteBrut: ['numero', 'heure_limite', 'objet', 'pieces', 'commentaire']
   },
@@ -2967,6 +2976,33 @@ function Drive_dossierAffaireOuCreer_(a) {
   return Drive_dossierAffaire_(Affaires_get_(a.id));
 }
 
+/**
+ * Dossier d'un marché subséquent : « 04 Offre / MS-05 — Objet » dans le dossier de l'accord-cadre (créé par l'app
+ * à la saisie de la consultation ; retrouvé par son n° si l'objet a changé). Renvoie l'URL, '' si Drive est désactivé.
+ */
+function Drive_dossierSubsequent_(idAffaire, numero, objet) {
+  if (Params_texte('drive.actif', 'oui').toLowerCase() !== 'oui') return '';
+  var a = Affaires_get_(idAffaire);
+  var dossier = Drive_dossierAffaireOuCreer_(a);
+  var nomOffre = Params_liste('drive.sous_dossiers_go').filter(function (n) { return /offre/i.test(n); })[0] || '04 Offre';
+  var offre = Drive_sousDossier_(dossier, nomOffre);
+  var it = offre.getFolders(), prefixe = String(numero).toUpperCase() + ' ';
+  while (it.hasNext()) {
+    var d = it.next();
+    if ((String(d.getName()).toUpperCase() + ' ').indexOf(prefixe) === 0) return d.getUrl();
+  }
+  var propre = String(objet || '').replace(/[\\/:*?"<>|#%]+/g, ' ').replace(/\s+/g, ' ').trim();
+  if (propre.length > 60) propre = propre.slice(0, 59).trim() + '…';
+  return offre.createFolder(numero + (propre ? ' — ' + propre : '')).getUrl();
+}
+
+/** Sous-dossiers d'un dossier d'étape (dossiers des marchés subséquents), hors « Archives ». */
+function Drive_sousDossiers_(d) {
+  var out = [], it = d.getFolders();
+  while (it.hasNext()) { var s = it.next(); if (!/^archives$/i.test(String(s.getName()).trim())) out.push(s); }
+  return out;
+}
+
 function Drive_fichiers_(dossier) {
   var liste = [], it = dossier.getFiles();
   while (it.hasNext()) {
@@ -2993,6 +3029,10 @@ function Drive_pieces(idAffaire) {
     var d = it.next();
     var et = etapes[d.getName()] || { etape: '', rang: -1 };
     dossiers.push({ nom: d.getName(), url: d.getUrl(), fichiers: Drive_fichiers_(d), etape: et.etape, rang: et.rang });
+    // Dossiers des marchés subséquents (un niveau de plus), rangés avec leur dossier d'étape
+    if (et.etape) Drive_sousDossiers_(d).forEach(function (s) {
+      dossiers.push({ nom: d.getName() + '/' + s.getName(), url: s.getUrl(), fichiers: Drive_fichiers_(s), etape: et.etape, rang: et.rang });
+    });
   }
   dossiers.sort(function (x, y) { return x.nom < y.nom ? -1 : x.nom > y.nom ? 1 : 0; });
   var racine = Drive_fichiers_(dossier);
@@ -3015,7 +3055,8 @@ function Drive_deposer(idAffaire, sousDossier, fichier) {
   }
   var dossier = Drive_dossierAffaireOuCreer_(a);
   var nomDossier = String(sousDossier || '').trim();
-  var cible = nomDossier ? Drive_sousDossier_(dossier, nomDossier) : dossier;
+  var cible = dossier;
+  nomDossier.split('/').map(function (x) { return x.trim(); }).filter(String).forEach(function (n) { cible = Drive_sousDossier_(cible, n); });
   var nom = Drive_nomLibre_(cible, String(fichier.nom).replace(/[\\/]+/g, ' ').trim());
   var cree = cible.createFile(Utilities.newBlob(octets, fichier.type || 'application/octet-stream', nom));
   Affaires_ajouterNote(a.id, 'Pièce déposée : ' + (nomDossier ? nomDossier + ' / ' : '') + nom);
@@ -3038,7 +3079,11 @@ function Drive_supprimer(idAffaire, idFichier) {
   };
   chercher(dossier, '');
   var sd = dossier.getFolders();
-  while (!trouve && sd.hasNext()) { var d = sd.next(); chercher(d, d.getName()); }
+  while (!trouve && sd.hasNext()) {
+    var d = sd.next();
+    chercher(d, d.getName());
+    if (!trouve) Drive_sousDossiers_(d).forEach(function (s) { if (!trouve) chercher(s, d.getName() + '/' + s.getName()); });
+  }
   if (!trouve) throw new Error('Fichier introuvable dans le dossier de l\'affaire (déjà supprimé ou déplacé ?).');
   var nom = trouve.getName();
   try {

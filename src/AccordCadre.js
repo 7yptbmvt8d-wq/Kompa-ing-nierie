@@ -31,7 +31,7 @@ function AC_subsequents(idAffaire) {
         date_reception: iso(m.date_reception), date_limite: iso(m.date_limite), heure_limite: String(m.heure_limite || ''), pieces: String(m.pieces || ''),
         montant_offre: arrondi_(montant_(m.montant_offre)), statut: MS_STATUTS.indexOf(String(m.statut)) >= 0 ? String(m.statut) : 'à remettre',
         date_notification: iso(m.date_notification), montant_notifie: arrondi_(montant_(m.montant_notifie)), date_fin: iso(m.date_fin),
-        rang: Number(m.rang) || null, prix_retenu: arrondi_(montant_(m.prix_retenu)), commentaire: String(m.commentaire || '') };
+        rang: Number(m.rang) || null, prix_retenu: arrondi_(montant_(m.prix_retenu)), commentaire: String(m.commentaire || ''), lien_dossier: String(m.lien_dossier || '') };
     })
     .sort(function (x, y) { return y.numero.localeCompare(x.numero, 'fr', { numeric: true }); });
 }
@@ -94,6 +94,14 @@ function AC_msValider_(idAffaire, champs, idExclu) {
 
 function AC_msAjouter(idAffaire, champs) {
   var m = Db_inserer(TABLES.SUBSEQUENTS, AC_msValider_(idAffaire, champs || {}, ''));
+  // Dossier Drive du subséquent (04 Offre / MS-05 — Objet) : une erreur Drive ne bloque pas la saisie
+  try {
+    var url = Drive_dossierSubsequent_(idAffaire, m.numero, m.objet);
+    if (url) m = Db_maj(TABLES.SUBSEQUENTS, m.id, { lien_dossier: url });
+  } catch (e) {
+    console.error('Dossier Drive ' + m.numero + ' : ' + e.message);
+    Affaires_ajouterNote(idAffaire, 'Dossier Drive du marché subséquent ' + m.numero + ' non créé : ' + e.message);
+  }
   var dl = date_(m.date_limite);
   Affaires_ajouterNote(idAffaire, 'Marché subséquent ' + m.numero + ' reçu : ' + m.objet + (dl ? ' — remise le ' + Utilities.formatDate(dl, APP.FUSEAU, 'dd/MM/yyyy') + (m.heure_limite ? ' avant ' + m.heure_limite : '') : ''));
   return m;
@@ -106,6 +114,7 @@ function AC_msMaj(idAffaire, idMs, champs) {
   ['montant_offre', 'montant_notifie', 'prix_retenu'].forEach(function (k) { if (fusion[k] === 0) fusion[k] = ''; });
   if (fusion.rang === null) fusion.rang = '';
   var v = AC_msValider_(idAffaire, fusion, String(idMs));
+  v.lien_dossier = actuel.lien_dossier;
   var m = Db_maj(TABLES.SUBSEQUENTS, idMs, v);
   if (champs && champs.statut && champs.statut !== actuel.statut) {
     var lib = { 'remis': 'offre remise' + (v.montant_offre ? ' (' + Courriers_euros_(v.montant_offre) + ' HT)' : ''),
