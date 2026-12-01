@@ -130,7 +130,7 @@ function Email_construire(quand, depuis) {
       }).join('') + '</div></td></tr>';
   }
   if (avisPaca.length) corps += section('Nouveaux avis ' + paca, avisPaca.length, avisPaca.map(function (a) {
-    return ligneAvis(a, /Bâtiment à vérifier/.test(a.score_detail || '') ? 'bâtiment à vérifier' : '');
+    return ligneAvis(a, /(Bâtiment|Domaine) à vérifier/.test(a.score_detail || '') ? 'domaine à vérifier' : '');
   }).join(''));
   if (avisFrance.length || autresFrance) corps += section('Nouveaux avis hors ' + paca + ' à étudier', avisFrance.length,
     avisFrance.map(function (a) { return ligneAvis(a, 'présentiel à vérifier'); }).join('') +

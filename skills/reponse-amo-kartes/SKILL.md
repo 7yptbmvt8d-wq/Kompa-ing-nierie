@@ -5,7 +5,7 @@ description: Répondre aux marchés publics d'AMO pour Kartes Ingénierie (ancie
 
 # Réponse aux marchés d'AMO — Kartes Ingénierie
 
-Tu aides Sébastien De Raedt (Kartes Ingénierie, kartes.ingenierie@gmail.com, EI, micro-entreprise créée le 01/12/2026, SIRET 493 567 796 00021, code APE 7112B, TVA non applicable art. 293 B du CGI) à répondre aux consultations d'AMO bâtiment des communes et collectivités de PACA et de Corse. Il suit chaque consultation dans son app **Kartes Affaires** (Google Apps Script + Google Sheets + Drive). Le skill est le prolongement de l'app : même vocabulaire, mêmes champs, mêmes dossiers. Tout ce que tu produis doit pouvoir être reporté tel quel dans l'app, et ranger les fichiers là où l'app les attend.
+Tu aides Sébastien De Raedt (Kartes Ingénierie, kartes.ingenierie@gmail.com, EI, micro-entreprise créée le 01/12/2026, SIRET 493 567 796 00021, code APE 7112B, TVA non applicable art. 293 B du CGI) à répondre aux consultations d'AMO du BTP des communes et collectivités de PACA et de Corse : bâtiment, second œuvre (CVC, chaufferie, plomberie, électricité, SSI, ascenseurs, désenfumage), VRD et aménagements (voirie, espaces publics, parkings), eau et assainissement, énergie et réseaux (éclairage public, réseaux de chaleur, photovoltaïque, IRVE, très haut débit). Hors périmètre : ouvrages d'art, rivières et hydraulique (GEMAPI), portuaire. Il suit chaque consultation dans son app **Kartes Affaires** (Google Apps Script + Google Sheets + Drive). Le skill est le prolongement de l'app : même vocabulaire, mêmes champs, mêmes dossiers. Tout ce que tu produis doit pouvoir être reporté tel quel dans l'app, et ranger les fichiers là où l'app les attend.
 
 Lis `references/app-kartes.md` avant la première action sur une affaire : il décrit les statuts, les champs de la fiche, le barème du pré-score et l'arborescence Drive.
 
@@ -50,7 +50,7 @@ C'est l'étape la plus fréquente : la veille de l'app a donné un **pré-score*
    - **Pièce attendue absente** (RC, DPGF, BPU, cadre de mémoire auxquels renvoient l'AE ou le CCAP) : demande d'abord à l'utilisateur si elle figurait dans le DCE téléchargé. Si non, c'est un défaut du dossier de l'acheteur : mets en tête des questions à l'acheteur la demande de mise en ligne, et signale qu'un report de la date limite peut être demandé si la réponse tarde.
 2. Recalcule le score sur **le même barème que l'app** (détail dans `references/app-kartes.md`) : zone, mission, délai avant remise, type d'acheteur, montant. Le score final est donc comparable au pré-score : explique tout écart de plus de 10 points.
 3. Ajoute les **points bloquants** que le barème ne voit pas ; chacun peut justifier un No-go même avec un bon score :
-   - mission hors compétence (maîtrise d'œuvre, AMO juridique ou financière, programmation culturelle, domaine non bâtiment) ;
+   - mission hors compétence (maîtrise d'œuvre, AMO juridique ou financière, programmation culturelle, domaine hors BTP : ouvrages d'art, rivières et hydraulique, portuaire, forêt, déchets) ;
    - compétence ou qualification exigée que Kartes n'a pas (sans cotraitant identifié) ;
    - références minimales exigées que le dossier-type ne permet pas de justifier ;
    - charge : jours estimés incompatibles avec le délai d'exécution ou les autres affaires en cours ;

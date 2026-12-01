@@ -1,4 +1,4 @@
-/* Kartes Affaires 1.16.1 — fichier généré par tools/build.js depuis src/. Ne pas modifier ici. */
+/* Kartes Affaires 1.17.0 — fichier généré par tools/build.js depuis src/. Ne pas modifier ici. */
 
 // ════════ Setup.js ════════
 
@@ -2089,7 +2089,7 @@ function arrondi_(n) {
 var APP = {
   NOM: 'Kartes Affaires',
   ENTREPRISE: 'Kartes Ingénierie',
-  VERSION: '1.16.1',
+  VERSION: '1.17.0',
   CLASSEUR: 'Kartes Affaires — données',
   DOSSIER_SAUVEGARDES: 'Kartes Affaires — sauvegardes',
   ANCIEN_NOM: 'Kompa', // nom d'avant le 22/11/2026 : fichiers et dossiers renommés par la mise à jour automatique
@@ -3554,7 +3554,7 @@ function Email_construire(quand, depuis) {
       }).join('') + '</div></td></tr>';
   }
   if (avisPaca.length) corps += section('Nouveaux avis ' + paca, avisPaca.length, avisPaca.map(function (a) {
-    return ligneAvis(a, /Bâtiment à vérifier/.test(a.score_detail || '') ? 'bâtiment à vérifier' : '');
+    return ligneAvis(a, /(Bâtiment|Domaine) à vérifier/.test(a.score_detail || '') ? 'domaine à vérifier' : '');
   }).join(''));
   if (avisFrance.length || autresFrance) corps += section('Nouveaux avis hors ' + paca + ' à étudier', avisFrance.length,
     avisFrance.map(function (a) { return ligneAvis(a, 'présentiel à vérifier'); }).join('') +
@@ -4777,23 +4777,23 @@ var GROUPES_PARAMETRES = [
 /** Valeurs initiales : [clé, valeur, commentaire]. */
 var PARAMETRES_DEFAUT = [
   // Veille (§ 3.1, 3.2)
-  ['veille.cpv', '71241000;71242000;71541000;71310000;71530000',
+  ['veille.cpv', '71241000;71242000;71541000;71310000;71530000;71311000;71311300',
     'Codes CPV retenus (§ 3.2) — à valider'],
   ['veille.mots_cles', 'assistance à maîtrise d\'ouvrage;AMO;programmation;étude de faisabilité;études préalables;conduite d\'opération;assistance technique',
     'Mots-clés retenus dans l\'objet — à valider'],
   ['veille.mots_cles_coeur', 'faisabilité;programmation;conduite d\'opération',
     'Mots-clés « cœur de mission » (30 pts au critère Mission)'],
-  ['veille.exclusions', 'marché de travaux;AMO juridique;AMO financière;assurance;eau potable;assainissement;adduction;délégation de service public;délégations de service public;dsp ;concession;comptab;budget;plan local d\'urbanisme;plu ;déchet;collecte;rivière;ruisseau;hydraul;inondation;bassin versant;copropriété;géomètre;topograph;amiante;termite;xylophage;jeux d\'enfants;scénographie;services graphiques;multimédia;recrutement;ressources humaines;effectifs;communication;informatique;systèmes d\'information;tourisme;touristique;routier;routière;voirie;portuaire;nettoyage;restauration collective;approvisionnement;illumination;pyrotechni;cartographie;sensibilisation;biodiversité;renaturation;écolog;notation;émetteur;contentieux;enquête publique;enquêtes publiques;décence;logistique;ordonnancement;opc ;géotechni;éclairage public;incendie;chaufferie;réseau de chaleur;très haut débit;fourniture;location;prestations artistiques;événementiel;évènementiel;assistance technique générale',
+  ['veille.exclusions', 'marché de travaux;AMO juridique;AMO financière;assurance;délégation de service public;délégations de service public;dsp ;concession;comptab;budget;plan local d\'urbanisme;plu ;déchet;collecte;rivière;ruisseau;inondation;bassin versant;copropriété;géomètre;topograph;amiante;termite;xylophage;jeux d\'enfants;scénographie;services graphiques;multimédia;recrutement;ressources humaines;effectifs;communication;informatique;systèmes d\'information;tourisme;touristique;portuaire;nettoyage;restauration collective;approvisionnement;illumination;pyrotechni;cartographie;sensibilisation;biodiversité;renaturation;écolog;notation;émetteur;contentieux;enquête publique;enquêtes publiques;décence;logistique;ordonnancement;opc ;géotechni;fourniture;location;prestations artistiques;événementiel;évènementiel;assistance technique générale;digue;gemapi;cours d\'eau;ouvrage d\'art;ouvrages d\'art;restauration hydraulique;aménagement hydraulique;fleuve;délégation du service public;délégations du service public',
     'Avis écartés si l\'objet contient l\'un de ces termes — à valider'],
   ['veille.acheteurs_exclus', 'minarm;ministère des armées;ministère de la défense;armées;armée de terre;armée de l\'air;marine nationale;légion étrangère;infrastructure de la défense;esid ;usid ;sid ;gsbdd;base de défense;direction générale de l\'armement;dga ;commissariat des armées;service de santé des armées;énergie opérationnelle;plateforme achats finances;pfaf;onacvg;ecpad',
     'Acheteurs jamais retenus (cumul d\'activités : aucun marché du Ministère des Armées, quelle que soit la procédure) : comparés au nom de l\'acheteur et à l\'objet'],
   ['veille.exclusions_souples', 'foncier;financ;juridique;mobilité;déplacement;transport', 'Exclusions levées si l\'objet cite un équipement (ex. « accompagnement foncier pour un projet de collège »)'],
-  ['veille.batiment_requis', 'oui', 'Ne garder que les avis dont l\'objet relève du bâtiment : oui ou non'],
+  ['veille.batiment_requis', 'oui', 'Ne garder que les avis dont l\'objet relève du BTP (bâtiment, second œuvre, VRD, eau, énergie et réseaux) : oui ou non'],
   ['veille.exclusions_a_verifier', 'pmpfci;pidaf;dfci;débroussaill;forêt;forestier;enfance;jeux olympiques;olympique;tourisme;culture;sport',
     'AMO sans mot du bâtiment : écartée malgré tout si l\'objet contient l\'un de ces termes'],
   ['veille.batiment_amo_souple', 'oui', 'AMO explicite sans mot du bâtiment (ex. « assistance technique à maîtrise d\'ouvrage pour les marchés de travaux ») : gardée en « possible », bâtiment à vérifier (oui) ou écartée (non)'],
-  ['veille.mots_batiment', 'bâtiment;construction;réhabilitation;rénovation;restructuration;extension;patrimoine;immobili;équipement;locaux;programmation;faisabilité;conduite d\'opération;études préalables;école;groupe scolaire;scolaire;collège;lycée;crèche;cantine;cuisine;restaurant;gymnase;piscine;stade;salle;médiathèque;bibliothèque;musée;mairie;hôtel de ville;marché couvert;halle;théâtre;cinéma;maison;centre;pôle;équipement;caserne;gendarmerie;police;ehpad;foyer;résidence;logement;église;chapelle;château;couvent;bâtiment;locaux;bureaux', 'Mots du domaine bâtiment (au moins un requis si veille.batiment_requis = oui)'],
-  ['veille.equipements', 'école;groupe scolaire;scolaire;collège;lycée;crèche;cantine;cuisine;restaurant;gymnase;piscine;stade;salle;médiathèque;bibliothèque;musée;mairie;hôtel de ville;marché couvert;halle;théâtre;cinéma;maison;centre;pôle;équipement;caserne;gendarmerie;police;ehpad;foyer;résidence;logement;église;chapelle;château;couvent;bâtiment;locaux;bureaux', 'Types d\'équipements (lèvent les exclusions souples)'],
+  ['veille.mots_batiment', 'bâtiment;construction;réhabilitation;rénovation;restructuration;extension;patrimoine;immobili;équipement;locaux;programmation;faisabilité;conduite d\'opération;études préalables;école;groupe scolaire;scolaire;collège;lycée;crèche;cantine;cuisine;restaurant;gymnase;piscine;stade;salle;médiathèque;bibliothèque;musée;mairie;hôtel de ville;marché couvert;halle;théâtre;cinéma;maison;centre;pôle;équipement;caserne;gendarmerie;police;ehpad;foyer;résidence;logement;église;chapelle;château;couvent;bâtiment;locaux;bureaux;second œuvre;cvc;chauffage;ventilation;climatisation;chaufferie;génie climatique;plomberie;sanitaire;électricité;électrique;courants faibles;ssi ;sécurité incendie;désenfumage;ascenseur;photovoltaïque;énergétique;thermique;menuiserie;toiture;couverture;étanchéité;façade;travaux;génie civil;infrastructure;voirie;vrd ;réseaux;réseau;aménagement;espace public;espaces publics;parking;stationnement;piste cyclable;voie verte;zac ;lotissement;eau potable;assainissement;station d\'épuration;eaux pluviales;pluvial;adduction;éclairage public;réseau de chaleur;irve ;borne de recharge;très haut débit;fibre optique', 'Mots du domaine BTP : bâtiment, second œuvre (CVC, plomberie, électricité…), VRD et aménagements, eau et assainissement, énergie et réseaux (au moins un requis si veille.batiment_requis = oui)'],
+  ['veille.equipements', 'école;groupe scolaire;scolaire;collège;lycée;crèche;cantine;cuisine;restaurant;gymnase;piscine;stade;salle;médiathèque;bibliothèque;musée;mairie;hôtel de ville;marché couvert;halle;théâtre;cinéma;maison;centre;pôle;équipement;caserne;gendarmerie;police;ehpad;foyer;résidence;logement;église;chapelle;château;couvent;bâtiment;locaux;bureaux;voirie;parking;gare routière;pôle d\'échanges;espace public;espaces publics', 'Types d\'équipements (lèvent les exclusions souples)'],
   ['veille.hors_zone', 'non', 'Collecter aussi les avis hors zone (hors PACA-Corse) : oui ou non'],
   ['veille.exclusion_moe', 'mission de maîtrise d\'œuvre',
     'Écarté si l\'objet contient ce terme…'],
@@ -4981,8 +4981,20 @@ var REMPLACEMENTS_PARAMETRES = [
   ['courrier.signature', 'SIRET [n°]', 'SIRET 493 567 796 00021']
 ];
 
+/**
+ * Valeurs retirées des listes existantes, même modifiées (le reste est conservé) — 01/12/2026 : la veille couvre
+ * le BTP (second œuvre, VRD, eau et assainissement, énergie et réseaux), plus seulement le bâtiment.
+ */
+var RETRAITS_PARAMETRES = [
+  ['veille.exclusions', 'eau potable;assainissement;adduction;routier;routière;voirie;éclairage public;incendie;chaufferie;réseau de chaleur;très haut débit;hydraul']
+];
+
 /** Valeurs ajoutées aux listes existantes, même modifiées (sans doublon, sans retirer les vôtres). */
 var AJOUTS_PARAMETRES = [
+  ['veille.exclusions', 'digue;gemapi;cours d\'eau;ouvrage d\'art;ouvrages d\'art;restauration hydraulique;aménagement hydraulique;fleuve;délégation du service public;délégations du service public'],
+  ['veille.mots_batiment', 'second œuvre;cvc;chauffage;ventilation;climatisation;chaufferie;génie climatique;plomberie;sanitaire;électricité;électrique;courants faibles;ssi ;sécurité incendie;désenfumage;ascenseur;photovoltaïque;énergétique;thermique;menuiserie;toiture;couverture;étanchéité;façade;travaux;génie civil;infrastructure;voirie;vrd ;réseaux;réseau;aménagement;espace public;espaces publics;parking;stationnement;piste cyclable;voie verte;zac ;lotissement;eau potable;assainissement;station d\'épuration;eaux pluviales;pluvial;adduction;éclairage public;réseau de chaleur;irve ;borne de recharge;très haut débit;fibre optique'],
+  ['veille.equipements', 'voirie;parking;gare routière;pôle d\'échanges;espace public;espaces publics'],
+  ['veille.cpv', '71311000;71311300'],
   ['veille.plateformes_domaines', 'ampmetropole.fr;safetender.com;ville-gap.fr;maregionsud.fr;departement13.fr;laprovencemarchespublics.com;aws-france.com;atline.fr'],
   ['drive.sous_dossiers_gagnee', '09 Estimations']
 ];
@@ -5005,15 +5017,32 @@ function Params_migrer_() {
     Db_maj(TABLES.PARAMETRES, m[0], { valeur: String(ligne.valeur).split(m[1]).join(m[2]) });
     if (faites.indexOf(m[0]) < 0) faites.push(m[0]);
   });
+  // Termes comparés sans espaces ni casse ; l'espace finale d'un terme « mot entier » (« dsp ») est conservée
+  var cleTerme = function (x) { return String(x).trim().toLowerCase(); };
+  RETRAITS_PARAMETRES.forEach(function (m) {
+    var ligne = Db_trouver(TABLES.PARAMETRES, m[0]);
+    if (!ligne) return;
+    var retirer = m[1].split(';').map(cleTerme);
+    var bruts = String(ligne.valeur).split(';').filter(function (x) { return x.trim(); });
+    var gardes = bruts.filter(function (x) { return retirer.indexOf(cleTerme(x)) < 0; });
+    if (gardes.length === bruts.length) return;
+    Db_maj(TABLES.PARAMETRES, m[0], { valeur: gardes.join(';') });
+    if (faites.indexOf(m[0]) < 0) faites.push(m[0]);
+  });
   AJOUTS_PARAMETRES.forEach(function (m) {
     var ligne = Db_trouver(TABLES.PARAMETRES, m[0]);
     if (!ligne) return;
-    var actuels = String(ligne.valeur).split(';').map(function (x) { return x.trim(); }).filter(String);
-    var manquants = m[1].split(';').filter(function (x) { return actuels.indexOf(x) < 0; });
+    var bruts = String(ligne.valeur).split(';').filter(function (x) { return x.trim(); });
+    var actuels = bruts.map(cleTerme);
+    var manquants = m[1].split(';').filter(function (x) { return x.trim() && actuels.indexOf(cleTerme(x)) < 0; });
     if (!manquants.length) return;
-    Db_maj(TABLES.PARAMETRES, m[0], { valeur: actuels.concat(manquants).join(';') });
+    Db_maj(TABLES.PARAMETRES, m[0], { valeur: bruts.concat(manquants).join(';') });
     if (faites.indexOf(m[0]) < 0) faites.push(m[0]);
   });
+  // Domaine de la veille élargi : rattrapage sur 30 jours à la prochaine collecte (avis écartés à tort)
+  if (faites.indexOf('veille.mots_batiment') >= 0 || faites.indexOf('veille.exclusions') >= 0) {
+    try { PropertiesService.getScriptProperties().setProperty('KA_VEILLE_RATTRAPAGE', '30'); } catch (e) { /* sans effet */ }
+  }
   Params_cache_ = null;
   // Changement de libellé de zone : les avis déjà collectés suivent
   if (faites.indexOf('zone.libelle_paca') >= 0) Db_remplacerValeur_(TABLES.AVIS, 'zone', 'PACA', Params_texte('zone.libelle_paca', 'PACA'));
@@ -6102,8 +6131,15 @@ function collecteQuotidienne() {
   if (!verrou.tryLock(1000)) { console.warn('Collecte déjà en cours.'); return null; }
   try {
     var ctx = Veille_contexte_();
+    // Rattrapage ponctuel (filtres élargis) : fenêtre plus longue une fois, et alertes e-mail écartées revues
+    var props = PropertiesService.getScriptProperties(), rattrapage = Number(props.getProperty('KA_VEILLE_RATTRAPAGE')) || 0;
+    if (rattrapage) ctx.jours = Math.max(ctx.jours, rattrapage);
     var bilan = [Veille_executer_(SOURCE_BOAMP, function () { return Veille_lireBoamp_(ctx); }, ctx),
       Veille_executer_(SOURCE_GMAIL, function () { return Veille_lireGmail_(ctx); }, ctx)];
+    if (rattrapage) {
+      try { bilan.push({ source: 'Rattrapage', retenus: Veille_reintegrerEcartes_(ctx) }); } catch (e) { console.error('Rattrapage : ' + e.message); }
+      props.deleteProperty('KA_VEILLE_RATTRAPAGE');
+    }
     try { Qonto_synchroniserSiConnecte_(); } catch (e) { console.error('Qonto : ' + e.message); }
     try { Relances_synchroniser(); } catch (e) { console.error('Relances : ' + e.message); }
     try { Veille_archiver_(); } catch (e) { console.error('Archivage : ' + e.message); }
@@ -6452,10 +6488,10 @@ function Veille_filtrer_(a, ctx) {
     // d'ouvrage pour les marchés de travaux », « AMO cadre de vie ») est gardée en « possible », bâtiment à vérifier.
     if (ctx.batimentAmoSouple && /assistance (technique )?a (la )?maitrise d.?ouvrage|\bamo\b/.test(objet)) {
       var hs = Veille_contientMot_(objet, ctx.exclusionsAVerifier);
-      if (hs) return { garde: false, motif: 'hors domaine bâtiment (' + hs + ')' };
+      if (hs) return { garde: false, motif: 'hors domaine BTP (' + hs + ')' };
       return { garde: true, batimentAVerifier: true };
     }
-    return { garde: false, motif: 'hors domaine bâtiment' };
+    return { garde: false, motif: 'hors domaine BTP (ni bâtiment, ni second œuvre, ni VRD, eau, énergie ou réseaux dans l\'objet)' };
   }
   return { garde: true };
 }
@@ -6613,7 +6649,7 @@ function Veille_scorer_(a, ctx) {
     (hist ? ' · Historique ' + (hist.points > 0 ? '+' : '') + hist.points + ' (' +
       [hist.plus.length ? 'proche d\'avis retenus : ' + hist.plus.join(', ') : '', hist.moins.length ? 'proche d\'avis écartés : ' + hist.moins.join(', ') : '']
         .filter(String).join(' ; ') + ')' + (hist.plancher ? ' limité : jamais archivé par l\'historique' : '') : '') +
-    (a.batimentAVerifier ? ' · Bâtiment à vérifier (objet sans mot du bâtiment)' : '');
+    (a.batimentAVerifier ? ' · Domaine à vérifier (objet sans mot du BTP)' : '');
   a.alerte_delai = jours !== null && jours < 10 ? 'oui' : '';
   a.classement = classement;
   a.statut = classement === 'archivé' ? 'archivé' : 'nouveau';
@@ -6643,6 +6679,25 @@ function Veille_archiver_(quand) {
 }
 
 // ——— Avis écartés par les filtres (motif visible, « Retenir quand même ») ———
+
+/** Alertes e-mail écartées qui passent les filtres actuels : remises dans les avis. Renvoie leur nombre. */
+function Veille_reintegrerEcartes_(ctx) {
+  var n = 0, ids = [];
+  Db_lire(TABLES.AVIS_ECARTES).forEach(function (e) {
+    var a = {};
+    try { a = JSON.parse(e.donnees || '{}'); } catch (x) { return; }
+    ['date_parution', 'date_limite'].forEach(function (k) { var d = a[k] ? new Date(a[k]) : null; a[k] = d && !isNaN(d.getTime()) ? d : ''; });
+    if (!a.departements) a.departements = [a.departement].filter(Boolean);
+    if (!Veille_filtrer_(a, ctx).garde || Veille_doublon_(a, ctx.existants)) return;
+    var f = Veille_filtrer_(a, ctx);
+    if (f.batimentAVerifier) a.batimentAVerifier = true;
+    Veille_scorer_(a, ctx);
+    ctx.existants.push(Db_inserer(TABLES.AVIS, a));
+    ids.push(String(e.id)); n++;
+  });
+  if (ids.length) Db_supprimerSi(TABLES.AVIS_ECARTES, function (x) { return ids.indexOf(String(x.id)) >= 0; });
+  return n;
+}
 
 /** Ligne « Avis écartés » d'une alerte e-mail exclue (BOAMP non noté) ; null sinon ou si elle est déjà notée. */
 function Veille_ecarte_(a, motif, ctx) {

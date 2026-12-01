@@ -20,8 +20,15 @@ function collecteQuotidienne() {
   if (!verrou.tryLock(1000)) { console.warn('Collecte déjà en cours.'); return null; }
   try {
     var ctx = Veille_contexte_();
+    // Rattrapage ponctuel (filtres élargis) : fenêtre plus longue une fois, et alertes e-mail écartées revues
+    var props = PropertiesService.getScriptProperties(), rattrapage = Number(props.getProperty('KA_VEILLE_RATTRAPAGE')) || 0;
+    if (rattrapage) ctx.jours = Math.max(ctx.jours, rattrapage);
     var bilan = [Veille_executer_(SOURCE_BOAMP, function () { return Veille_lireBoamp_(ctx); }, ctx),
       Veille_executer_(SOURCE_GMAIL, function () { return Veille_lireGmail_(ctx); }, ctx)];
+    if (rattrapage) {
+      try { bilan.push({ source: 'Rattrapage', retenus: Veille_reintegrerEcartes_(ctx) }); } catch (e) { console.error('Rattrapage : ' + e.message); }
+      props.deleteProperty('KA_VEILLE_RATTRAPAGE');
+    }
     try { Qonto_synchroniserSiConnecte_(); } catch (e) { console.error('Qonto : ' + e.message); }
     try { Relances_synchroniser(); } catch (e) { console.error('Relances : ' + e.message); }
     try { Veille_archiver_(); } catch (e) { console.error('Archivage : ' + e.message); }
@@ -370,10 +377,10 @@ function Veille_filtrer_(a, ctx) {
     // d'ouvrage pour les marchés de travaux », « AMO cadre de vie ») est gardée en « possible », bâtiment à vérifier.
     if (ctx.batimentAmoSouple && /assistance (technique )?a (la )?maitrise d.?ouvrage|\bamo\b/.test(objet)) {
       var hs = Veille_contientMot_(objet, ctx.exclusionsAVerifier);
-      if (hs) return { garde: false, motif: 'hors domaine bâtiment (' + hs + ')' };
+      if (hs) return { garde: false, motif: 'hors domaine BTP (' + hs + ')' };
       return { garde: true, batimentAVerifier: true };
     }
-    return { garde: false, motif: 'hors domaine bâtiment' };
+    return { garde: false, motif: 'hors domaine BTP (ni bâtiment, ni second œuvre, ni VRD, eau, énergie ou réseaux dans l\'objet)' };
   }
   return { garde: true };
 }
@@ -531,7 +538,7 @@ function Veille_scorer_(a, ctx) {
     (hist ? ' · Historique ' + (hist.points > 0 ? '+' : '') + hist.points + ' (' +
       [hist.plus.length ? 'proche d\'avis retenus : ' + hist.plus.join(', ') : '', hist.moins.length ? 'proche d\'avis écartés : ' + hist.moins.join(', ') : '']
         .filter(String).join(' ; ') + ')' + (hist.plancher ? ' limité : jamais archivé par l\'historique' : '') : '') +
-    (a.batimentAVerifier ? ' · Bâtiment à vérifier (objet sans mot du bâtiment)' : '');
+    (a.batimentAVerifier ? ' · Domaine à vérifier (objet sans mot du BTP)' : '');
   a.alerte_delai = jours !== null && jours < 10 ? 'oui' : '';
   a.classement = classement;
   a.statut = classement === 'archivé' ? 'archivé' : 'nouveau';
@@ -561,6 +568,25 @@ function Veille_archiver_(quand) {
 }
 
 // ——— Avis écartés par les filtres (motif visible, « Retenir quand même ») ———
+
+/** Alertes e-mail écartées qui passent les filtres actuels : remises dans les avis. Renvoie leur nombre. */
+function Veille_reintegrerEcartes_(ctx) {
+  var n = 0, ids = [];
+  Db_lire(TABLES.AVIS_ECARTES).forEach(function (e) {
+    var a = {};
+    try { a = JSON.parse(e.donnees || '{}'); } catch (x) { return; }
+    ['date_parution', 'date_limite'].forEach(function (k) { var d = a[k] ? new Date(a[k]) : null; a[k] = d && !isNaN(d.getTime()) ? d : ''; });
+    if (!a.departements) a.departements = [a.departement].filter(Boolean);
+    if (!Veille_filtrer_(a, ctx).garde || Veille_doublon_(a, ctx.existants)) return;
+    var f = Veille_filtrer_(a, ctx);
+    if (f.batimentAVerifier) a.batimentAVerifier = true;
+    Veille_scorer_(a, ctx);
+    ctx.existants.push(Db_inserer(TABLES.AVIS, a));
+    ids.push(String(e.id)); n++;
+  });
+  if (ids.length) Db_supprimerSi(TABLES.AVIS_ECARTES, function (x) { return ids.indexOf(String(x.id)) >= 0; });
+  return n;
+}
 
 /** Ligne « Avis écartés » d'une alerte e-mail exclue (BOAMP non noté) ; null sinon ou si elle est déjà notée. */
 function Veille_ecarte_(a, motif, ctx) {

@@ -363,7 +363,8 @@ function assembler() {
   await p.click('[data-relance][data-statut="faite"]');
   await p.waitForFunction((n) => document.querySelectorAll('[data-relance][data-statut="faite"]').length === n - 1, nbAvant);
   await p.click('[data-mois="1"]');
-  await p.waitForSelector('.cal-tete h2:has-text("décembre")');
+  const moisSuivant = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'][(new Date().getMonth() + 1) % 12];
+  await p.waitForSelector('.cal-tete h2:has-text("' + moisSuivant + '")');
   await p.click('[data-action="apercu"]');
   await p.waitForSelector('dialog iframe.apercu-email');
   await p.waitForTimeout(500);

@@ -121,7 +121,7 @@
       '<td>' + esc(a.acheteur) + (a.departement ? ' <span class="mono legende">(' + esc(a.departement) + ')</span>' : '') +
         '<div class="legende">' + esc(a.type_acheteur) + '</div></td>' +
       '<td class="objet-veille">' + esc(a.objet) +
-        (/Bâtiment à vérifier/.test(a.score_detail || '') ? ' <span class="statut statut--alerte" title="L\'objet ne cite aucun mot du bâtiment : vérifiez sur l\'avis que la mission porte sur des bâtiments.">bâtiment à vérifier</span>' : '') +
+        (/(Bâtiment|Domaine) à vérifier/.test(a.score_detail || '') ? ' <span class="statut statut--alerte" title="L\'objet ne cite ni bâtiment, ni second œuvre, ni VRD, eau, énergie ou réseaux : vérifiez sur l\'avis le domaine de la mission.">domaine à vérifier</span>' : '') +
         '<div class="legende">' + esc(a.source) + (a.procedure ? ' · ' + esc(a.procedure) : '') +
         (a.montant_estime ? ' · <span class="mono">' + K.euros(Number(a.montant_estime)) + '</span>' : '') + ' · ' +
         liens.map(function (u, i) { return '<a href="' + esc(u) + '" target="_blank" rel="noopener" data-externe>' + (i ? 'lien ' + (i + 1) : 'Voir l\'avis') + '</a>'; }).join(' · ') +
@@ -146,6 +146,7 @@
       K.appel('apiCollecter').then(function (bilan) {
         var exclus = bilan.reduce(function (s, x) { return s + (x.source === 'Alerte e-mail' ? x.exclus || 0 : 0); }, 0);
         K.toast(bilan.map(function (x) {
+          if (x.source === 'Rattrapage') return 'Rattrapage (filtres élargis) : ' + x.retenus + ' alerte(s) e-mail remise(s) dans les avis';
           return x.source + ' : ' + x.lus + ' lu(s), ' + x.retenus + ' nouveau(x)' + (x.exclus ? ', ' + x.exclus + ' écarté(s) par les filtres' : '') +
             (x.doublons ? ', ' + x.doublons + ' déjà vu(s)' : '') + (x.erreurs ? ' — erreur : ' + x.erreurs : '');
         }).join(' · ') + (exclus ? ' — motifs des alertes écartées en bas de page.' : ''));

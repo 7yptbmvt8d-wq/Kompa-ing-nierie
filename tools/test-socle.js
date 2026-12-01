@@ -1716,29 +1716,29 @@ test('veille : acheteurs du Ministère des Armées exclus (AO, MAPA), avis déj�
   assert.strictEqual(A.Db_trouver(A.TABLES.AVIS, v.id).statut, 'nouveau');
 });
 
-test('veille : AMO « bâtiment à vérifier » plafonnée à « possible », mention dans le détail ; paramètre à non → écartée', () => {
+test('veille : AMO « domaine à vérifier » plafonnée à « possible », mention dans le détail ; paramètre à non → écartée', () => {
   const env = creerEnvironnement();
   env.ctx.installer({ exercice: false });
   const A = env.ctx;
   const ctx = A.Veille_contexte_();
   ctx.aujourdhui = new Date(2026, 10, 12);
-  const avis = { objet: 'Assistance technique à maîtrise d\'ouvrage pour les marchés de travaux', cpv: '71241000', departement: '13', departements: ['13'], type_acheteur: 'Commune', date_limite: new Date(2026, 11, 10) };
+  const avis = { objet: 'Assistance technique à maîtrise d\'ouvrage — compétences cadre de vie', cpv: '71241000', departement: '13', departements: ['13'], type_acheteur: 'Commune', date_limite: new Date(2026, 11, 10) };
   const f = brut(A.Veille_filtrer_(Object.assign({}, avis), ctx));
   assert.deepStrictEqual(f, { garde: true, batimentAVerifier: true });
   const s = brut(A.Veille_scorer_(Object.assign({ batimentAVerifier: true }, avis), ctx));
   assert.ok(s.pre_score >= 60, 'score de « à étudier »');
   assert.strictEqual(s.classement, 'possible');
   assert.strictEqual(s.statut, 'nouveau');
-  assert.match(s.score_detail, /Bâtiment à vérifier/);
+  assert.match(s.score_detail, /Domaine à vérifier/);
   assert.strictEqual(s.batimentAVerifier, undefined);
   // Mention dans l'e-mail du matin
   A.Db_inserer(A.TABLES.AVIS, Object.assign({ source: 'BOAMP', id_source: 'g1', acheteur: 'Ville de Gardanne', lien: 'https://www.boamp.fr/g1', zone: 'PACA-Corse', cree_le: new Date() }, s));
-  assert.match(A.Email_construire(new Date()).html, /bâtiment à vérifier/);
+  assert.match(A.Email_construire(new Date()).html, /domaine à vérifier/);
   // Paramètre veille.batiment_amo_souple = non : écartée comme avant
   A.Params_enregistrer('veille.batiment_amo_souple', 'non');
   A.Params_cache_ = null;
   const ctx2 = A.Veille_contexte_();
-  assert.strictEqual(A.Veille_filtrer_(Object.assign({}, avis), ctx2).motif, 'hors domaine bâtiment');
+  assert.match(A.Veille_filtrer_(Object.assign({}, avis), ctx2).motif, /^hors domaine BTP/);
 });
 
 test('veille : pré-score § 3.4 et classement', () => {
@@ -3077,6 +3077,24 @@ test('accord-cadre à marchés subséquents : consultation reçue, remise (éch�
   assert.match(brut(A.apiMsAjouter(id3, { objet: 'y' })).erreur, /pas un accord-cadre à marchés subséquents/);
 });
 
+test('veille élargie au BTP : rattrapage unique à la collecte suivante (alertes e-mail écartées à tort remises dans les avis)', () => {
+  const env = creerEnvironnement();
+  const A = env.ctx;
+  A.installer({ exercice: false });
+  const donnees = { source: 'Alerte e-mail', id_source: 'gmail:z1', acheteur: 'Ville d\'Aix-en-Provence', departement: '13', departements: ['13'],
+    objet: 'Assistance à maîtrise d\'ouvrage pour la rénovation de la chaufferie du groupe scolaire', texte: '', date_limite: '2099-01-15T11:00:00.000Z', lien: 'https://x.fr/1' };
+  A.Db_inserer(A.TABLES.AVIS_ECARTES, { date: new Date(), source: 'Alerte e-mail', id_source: 'gmail:z1', acheteur: donnees.acheteur, objet: donnees.objet, motif: 'exclusion : chaufferie', donnees: JSON.stringify(donnees) });
+  A.PropertiesService.getScriptProperties().setProperty('KA_VEILLE_RATTRAPAGE', '30');
+  const bilan = brut(A.collecteQuotidienne());
+  assert.deepStrictEqual(bilan.find((b) => b.source === 'Rattrapage'), { source: 'Rattrapage', retenus: 1 });
+  const av = A.Db_lire(A.TABLES.AVIS).find((a) => a.id_source === 'gmail:z1');
+  assert.ok(av && av.statut === 'nouveau');
+  assert.strictEqual(A.Db_lire(A.TABLES.AVIS_ECARTES).length, 0);
+  assert.strictEqual(A.PropertiesService.getScriptProperties().getProperty('KA_VEILLE_RATTRAPAGE'), null);
+  // Second passage : plus de rattrapage
+  assert.ok(!brut(A.collecteQuotidienne()).some((b) => b.source === 'Rattrapage'));
+});
+
 test('fiche : chaque champ saisissable a une aide ; exemples transmis à l\'interface', () => {
   const env = creerEnvironnement();
   env.ctx.installer({ exercice: false });
@@ -3104,7 +3122,7 @@ test('page : titre « Kartes Affaires » et icône Kompa dans l\'onglet', () => 
 
 const PACA = JSON.parse(require('fs').readFileSync(require('path').join(__dirname, 'fixtures', 'boamp-paca-corse.json'), 'utf8'));
 
-test('filtres PACA-Corse : 39 avis gardés sur 137 (dont 10 AMO « bâtiment à vérifier »), Ministère des Armées exclu', () => {
+test('filtres PACA-Corse : 46 avis gardés sur 137 (dont 6 AMO « domaine à vérifier »), BTP (second œuvre, VRD, eau, énergie), Ministère des Armées exclu', () => {
   const env = creerEnvironnement({ boamp: PACA });
   env.ctx.installer({ exercice: false });
   const ctx = env.ctx.Veille_contexte_();
@@ -3114,8 +3132,13 @@ test('filtres PACA-Corse : 39 avis gardés sur 137 (dont 10 AMO « bâtiment à 
   };
   const filtre = (r) => env.ctx.Veille_filtrer_(env.ctx.Veille_depuisBoamp_(r, ctx), ctx);
   const gardes = PACA.results.filter((r) => filtre(r).garde);
-  assert.strictEqual(gardes.length, 39); // 40 avant l'exclusion des acheteurs du Ministère des Armées (AMO de la BAN de Hyères, SID-MED)
-  assert.strictEqual(gardes.filter((r) => filtre(r).batimentAVerifier).length, 10); // 11 avant (l'AMO de la BAN en était)
+  assert.strictEqual(gardes.length, 46); // 39 avant l'élargissement au BTP (01/12/2026)
+  assert.strictEqual(gardes.filter((r) => filtre(r).batimentAVerifier).length, 6);
+  // BTP : second œuvre, réseaux, VRD, eau et assainissement gardés
+  ['CHAUFFERIES DU GROUPEMENT HOSPITALIER', 'RESEAU DE CHALEUR ET DE RAFRAICHISSEMENT', 'Techniques Thermique et Fluides en milieu hospital',
+    'travaux d’infrastructure routière', 'domaine de l\'assainissement collectif', 'aménagement du domaine public'].forEach((o) => assert.ok(garde(o), 'devrait être gardé (BTP) : ' + o));
+  // Hors périmètre choisi : rivières, hydraulique, contrôle de DSP
+  ['restauration hydraulique du Gapeau', 'contrôle des délégations du service public'].forEach((o) => assert.ok(!garde(o), 'devrait être exclu : ' + o));
   assert.ok(!garde('AMO environnemental pour l’accueil des HIL sur la BAN de Hyères'), 'SID-MED exclu');
   // Assouplissement : AMO explicite sans mot du bâtiment → gardée, bâtiment à vérifier
   ['Assistance technique à maîtrise d\'ouvrage pour les marchés de travaux - 13120 - Gardanne', 'compétences "Cadre de Vie" de la CASA',
@@ -3172,18 +3195,20 @@ test('migration : anciennes valeurs par défaut mises à jour, valeurs modifiée
   A.Db_maj(A.TABLES.PARAMETRES, 'veille.exclusions', { valeur: 'mes exclusions à moi' });
   A.Db_insererPlusieurs(A.TABLES.AVIS, [
     { source: 'BOAMP', id_source: 'm1', acheteur: 'Commune', objet: 'AMO programmation d\'une école', zone: 'PACA', departement: '13', statut: 'nouveau', classement: 'à étudier' },
-    { source: 'BOAMP', id_source: 'm2', acheteur: 'Syndicat', objet: 'Assistance technique schéma directeur eau potable', zone: 'PACA', departement: '83', statut: 'nouveau', classement: 'à étudier' }
+    { source: 'BOAMP', id_source: 'm2', acheteur: 'Syndicat', objet: 'Assistance technique — politique jeunesse', zone: 'PACA', departement: '83', statut: 'nouveau', classement: 'à étudier' }
   ]);
   A.Params_cache_ = null;
   const r = brut(A.installer({ exercice: false }));
-  assert.deepStrictEqual(r.parametresMisAJour, ['zone.departements_paca', 'zone.libelle_paca']);
-  assert.strictEqual(A.Params_texte('veille.exclusions'), 'mes exclusions à moi');
+  assert.deepStrictEqual(r.parametresMisAJour, ['zone.departements_paca', 'zone.libelle_paca', 'veille.exclusions']);
+  // Valeur modifiée respectée : seuls les nouveaux termes sont ajoutés (01/12/2026 : rivières, ouvrages d'art…)
+  assert.match(A.Params_texte('veille.exclusions'), /^mes exclusions à moi;digue;gemapi;/);
+  assert.strictEqual(A.PropertiesService.getScriptProperties().getProperty('KA_VEILLE_RATTRAPAGE'), '30');
   const avis = A.Db_lire(A.TABLES.AVIS);
   assert.ok(avis.every((a) => a.zone === 'PACA-Corse'));
   assert.strictEqual(avis.find((a) => a.id_source === 'm1').statut, 'nouveau');
   const m2 = avis.find((a) => a.id_source === 'm2');
-  assert.strictEqual(m2.statut, 'archivé'); // re-filtré : hors domaine bâtiment
-  assert.match(m2.score_detail, /Exclu par les nouveaux filtres : hors domaine bâtiment/);
+  assert.strictEqual(m2.statut, 'archivé'); // re-filtré : hors domaine BTP
+  assert.match(m2.score_detail, /Exclu par les nouveaux filtres : hors domaine BTP/);
 });
 
 let echecs = 0;
