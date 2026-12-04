@@ -2,3 +2,7 @@ node_modules/
 apercu/
 .clasp.json
 .clasprc.json
+
+# Signature manuscrite : jamais dans le dépôt public (fournie seulement dans le skill installé)
+skills/reponse-amo-kartes/assets/signature-*.png
+skills/*.skill

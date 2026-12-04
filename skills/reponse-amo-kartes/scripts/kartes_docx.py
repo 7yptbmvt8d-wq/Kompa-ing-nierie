@@ -31,6 +31,7 @@ Le fichier JSON décrit le document :
     {"consigne": "Texte d'aide en gris italique (à supprimer avant envoi)"},
     {"legende": "Légende sous un tableau"},
     {"encadre": "Texte important dans un aplat brume"},
+    {"signature": {"lieu": "[ville]", "date": "04/12/2026"}},  # « Fait à…, le… », signature manuscrite, nom
     {"saut": true}
   ]
 }
@@ -385,6 +386,29 @@ class DocKartes:
         texte_riche(c.paragraphs[0], texte)
         self.doc.add_paragraph().paragraph_format.space_after = Pt(2)
 
+    def signature(self, spec):
+        """Bloc de signature : « Fait à <lieu>, le <date> », signature manuscrite (assets/signature-sdr.png), nom et qualité.
+        Sans le fichier image (skill installé sans signature) : bloc écrit, place laissée pour signer à la main."""
+        spec = spec if isinstance(spec, dict) else {}
+        lieu, date = spec.get('lieu') or '[lieu]', spec.get('date') or self.meta.get('date') or '[date]'
+        p = self.doc.add_paragraph()
+        p.alignment = WD_ALIGN_PARAGRAPH.RIGHT
+        interligne(p, avant=10, apres=2)
+        police(p.add_run('Fait à %s, le %s' % (lieu, date)), SANS, 10, couleur=ENCRE)
+        image = os.path.join(ASSETS, 'signature-sdr.png')
+        p = self.doc.add_paragraph()
+        p.alignment = WD_ALIGN_PARAGRAPH.RIGHT
+        interligne(p, avant=0, apres=0)
+        if os.path.exists(image) and spec.get('image', True):
+            p.add_run().add_picture(image, width=Mm(spec.get('largeur_mm', 42)))
+        else:
+            police(p.add_run('\n\n[signature]'), SANS, 9, couleur=GRIS, italique=True)
+        p = self.doc.add_paragraph()
+        p.alignment = WD_ALIGN_PARAGRAPH.RIGHT
+        interligne(p, avant=0, apres=6)
+        police(p.add_run(spec.get('nom', 'Sébastien De Raedt')), SANS, 10, gras=True, couleur=ARDOISE)
+        police(p.add_run('\n' + spec.get('qualite', 'Kartes Ingénierie — entrepreneur individuel')), SANS, 9, couleur=GRIS)
+
     def tableau(self, spec):
         entetes = spec.get('entetes', [])
         lignes = spec.get('lignes', [])
@@ -448,6 +472,7 @@ class DocKartes:
             elif 'consigne' in b: self.consigne(b['consigne'])
             elif 'legende' in b: self.legende(b['legende'])
             elif 'encadre' in b: self.encadre(b['encadre'])
+            elif 'signature' in b: self.signature(b['signature'])
             elif b.get('saut'): self.saut()
             else:
                 raise ValueError('Bloc inconnu : %s' % json.dumps(b, ensure_ascii=False))

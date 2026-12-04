@@ -118,6 +118,16 @@ Le format JSON est décrit en tête de chaque script. Blocs disponibles : `h1`, 
 
 Après génération, convertis en PDF ou en image pour vérifier la mise en page si un outil le permet ; corrige avant le dépôt.
 
+## Signature
+
+`assets/signature-sdr.png` est la signature manuscrite de Sébastien De Raedt. Le bloc `{"signature": {"lieu": "…", "date": "jj/mm/aaaa"}}` de `kartes_docx.py` ajoute « Fait à…, le… », la signature, le nom et la qualité, aligné à droite en fin de document.
+
+- **Ajoute-la** sur les pièces signées par lui et rédigées par le skill : lettre de candidature ou d'accompagnement, courrier à l'acheteur (questions, demande des motifs de rejet, réponse à une demande de précisions), proposition d'honoraires ou devis, attestation sur l'honneur rédigée en texte libre, mémoire technique ou note quand le RC demande qu'elle soit signée.
+- **Ne l'ajoute pas** sur l'acte d'engagement, le DC1, le DC2, le DUME ni sur un formulaire de l'acheteur : au dépôt la signature n'est pas exigée, et à l'attribution elle doit être **électronique** (certificat qualifié) ; une image de signature n'y a aucune valeur. Pas non plus sur les documents internes (analyse du DCE, chiffrage, retour d'expérience) ni sur les CV et les références.
+- Lieu : la ville où il signe ; demande-la à l'utilisateur s'il ne l'a pas indiquée (sinon `[lieu]`, à compléter). Date : celle du document.
+- Dis toujours à l'utilisateur quels fichiers portent sa signature, pour qu'il les relise avant envoi.
+- Si l'image est absente (skill installé sans elle), le bloc laisse la place « [signature] » pour signer à la main.
+
 ## Dépôt dans Drive — sans doublon
 
 L'app crée **elle-même** le dossier de chaque affaire et ses sous-dossiers, au fil des statuts. Le skill ne crée aucun de ces dossiers : un dossier créé à côté de ceux de l'app, même avec un nom presque identique, ferait un doublon. **Seule exception** : le sous-dossier **`Archives`**, à l'intérieur d'un sous-dossier d'étape existant (01 à 09) ou d'un dossier de marché subséquent créé par l'app (`04 Offre/MS-05 — …`), pour y ranger les indices remplacés (étape 4 ci-dessous). Détail des recherches dans `references/app-kartes.md`.
@@ -140,6 +150,7 @@ L'app crée **elle-même** le dossier de chaque affaire et ses sous-dossiers, au
 - `references/app-kartes.md` — statuts, champs de la fiche, barème du pré-score, seuils, arborescence Drive, dossier-type.
 - `references/reglementation.md` — repères du Code de la commande publique utiles à la réponse.
 - `scripts/kartes_docx.py` — documents Word aux couleurs Kartes.
+- `assets/signature-sdr.png` — signature manuscrite (bloc `signature`), à n'utiliser que selon la rubrique « Signature ».
 - `scripts/kartes_chiffrage.py` — chiffrage Excel avec formules.
 - `modeles/source/*.json` — contenu des modèles par étape (01, 04, 05, 06) ; `modeles/*.docx|xlsx` — modèles validés par l'utilisateur.
 - `assets/` — logos de la charte (ne pas modifier).
