@@ -57,7 +57,7 @@ C'est l'étape la plus fréquente : la veille de l'app a donné un **pré-score*
    - montant estimé au-delà de la capacité ou du plafond de CA que l'utilisateur se fixe (seuils dans l'onglet Paramètres) ;
    - visite obligatoire impossible avant la date limite.
 4. Rends l'avis : **Go**, **No-go** (motif pris dans la liste de l'app : hors zone, hors compétence, références insuffisantes, délai trop court, charge, autre) ou **à arbitrer** (score 40 à 59, ou point bloquant levable). Seuils : ≥ 60 Go conseillé ; 40 à 59 à arbitrer ; < 40 No-go.
-5. Produis l'**Analyse du DCE** (.docx) dans `01 DCE`, avec la liste des valeurs à reporter dans l'app (blocs Identification, Échéances, Décision) et la rubrique **Pièces à remettre** tirée du RC (et de l'AE ou du CCAP s'ils en exigent d'autres).
+5. Produis l'**Analyse du DCE** (.docx) dans `01 DCE`, avec la liste des valeurs à reporter dans l'app (blocs Identification, Échéances, Décision) et la rubrique **Pièces à remettre** tirée du RC (et de l'AE ou du CCAP s'ils en exigent d'autres), en marquant « (à signer — manuscrite ou électronique) » chaque pièce que le RC veut signée au dépôt ; ce libellé se colle tel quel dans la liste des pièces de l'app.
 6. Termine dans la conversation par un résumé court :
 
 ```
@@ -101,7 +101,7 @@ Les formulaires DC1, DC2 et le DUME sont des formulaires officiels : ne les rede
 
 ### 5. Contrôle avant dépôt
 
-Liste à cocher construite depuis l'analyse du DCE : chaque pièce exigée, cohérence des montants, formats, signature. Rapproche-la de la liste **Pièces à remettre** de l'app : chaque pièce prête doit y être marquée « prête » (l'app fait passer les pièces prêtes à « déposée » au passage en Déposée). Rappelle de passer l'affaire en **Déposée** dans l'app (montant HT, jours passés à répondre, date de dépôt).
+Liste à cocher construite depuis l'analyse du DCE : chaque pièce exigée, cohérence des montants, formats, **signatures exigées par le RC** (chaque pièce « à signer » signée sous la bonne forme : image apposée, ou certificat électronique au dépôt — voir « Signature »). Rapproche-la de la liste **Pièces à remettre** de l'app : chaque pièce prête doit y être marquée « prête » (l'app fait passer les pièces prêtes à « déposée » au passage en Déposée). Rappelle de passer l'affaire en **Déposée** dans l'app (montant HT, jours passés à répondre, date de dépôt).
 
 ### 6. Résultat — retour d'expérience
 
@@ -120,13 +120,18 @@ Après génération, convertis en PDF ou en image pour vérifier la mise en page
 
 ## Signature
 
-`assets/signature-sdr.png` est la signature manuscrite de Sébastien De Raedt. Le bloc `{"signature": {"lieu": "…", "date": "jj/mm/aaaa"}}` de `kartes_docx.py` ajoute « Fait à…, le… », la signature, le nom et la qualité, aligné à droite en fin de document.
+`assets/signature-sdr.png` est la signature manuscrite de Sébastien De Raedt. Deux outils :
+- **Pièces rédigées par le skill** : bloc `{"signature": {"lieu": "…", "date": "jj/mm/aaaa"}}` de `kartes_docx.py` (« Fait à…, le… », signature, nom et qualité, en fin de document).
+- **Pièces fournies par l'acheteur** (acte d'engagement, DC1, DC2, attestation, BPU, cadre de mémoire… en .docx ou .pdf) : `scripts/kartes_signer.py entree sortie --lieu … --date …` appose la signature sous la zone « Signature du candidat » (ou `--repere "…"`, ou `--page N --x mm --y mm`) dans un **nouveau fichier** `… — signé.docx/.pdf` ; l'original n'est jamais modifié. Un .doc ou un .odt se convertit d'abord en .docx.
 
-- **Ajoute-la** sur les pièces signées par lui et rédigées par le skill : lettre de candidature ou d'accompagnement, courrier à l'acheteur (questions, demande des motifs de rejet, réponse à une demande de précisions), proposition d'honoraires ou devis, attestation sur l'honneur rédigée en texte libre, mémoire technique ou note quand le RC demande qu'elle soit signée.
-- **Ne l'ajoute pas** sur l'acte d'engagement, le DC1, le DC2, le DUME ni sur un formulaire de l'acheteur : au dépôt la signature n'est pas exigée, et à l'attribution elle doit être **électronique** (certificat qualifié) ; une image de signature n'y a aucune valeur. Pas non plus sur les documents internes (analyse du DCE, chiffrage, retour d'expérience) ni sur les CV et les références.
-- Lieu : la ville où il signe ; demande-la à l'utilisateur s'il ne l'a pas indiquée (sinon `[lieu]`, à compléter). Date : celle du document.
-- Dis toujours à l'utilisateur quels fichiers portent sa signature, pour qu'il les relise avant envoi.
-- Si l'image est absente (skill installé sans elle), le bloc laisse la place « [signature] » pour signer à la main.
+**Le RC décide.** À l'analyse du DCE, relève dans le RC (et le CCAP, l'AE) **quelles pièces doivent être signées au dépôt et sous quelle forme**, et note-les dans la rubrique **Pièces à remettre** de l'Analyse du DCE (mention « à signer » + forme) ; reprends cette liste au contrôle avant dépôt.
+1. **Le RC exige une pièce signée sans imposer la signature électronique** (« signé », « daté et signé », « signature manuscrite scannée acceptée ») : signe-la, **y compris un formulaire de l'acheteur** (AE, DC1, DC2…), avec `kartes_signer.py` ou le bloc `signature`.
+2. **Le RC exige une signature électronique** (certificat qualifié, eIDAS, RGS, PAdES/XAdES, « signature électronique ») : l'image ne vaut pas signature. Ne l'appose pas en guise de signature ; liste les fichiers à signer avec le certificat (outil de la plateforme ou parapheur) au moment du dépôt. Si le RC accepte les deux, préviens l'utilisateur et propose l'image.
+3. **Le RC n'exige rien** : signe seulement les pièces qu'il signerait naturellement — lettre de candidature ou d'accompagnement, courriers à l'acheteur, proposition d'honoraires ou devis, attestation sur l'honneur en texte libre. Pas l'AE, le DC1, le DC2 ni le DUME (au dépôt la signature n'est pas exigée ; à l'attribution elle se fait électroniquement).
+- Jamais sur les documents internes (analyse du DCE, chiffrage, retour d'expérience), ni sur les CV et les références sauf exigence du RC.
+- Lieu : la ville où il signe ; demande-la s'il ne l'a pas indiquée (sinon `[lieu]`). Date : celle du dépôt prévu. Si le formulaire porte déjà « Fait à…, le… », remplis ces champs au lieu d'ajouter une mention (sans `--lieu`/`--date`, le script n'appose que la signature).
+- Dis toujours quels fichiers portent la signature, et demande de vérifier la position sur les PDF (un formulaire scanné n'a pas de texte à repérer : le script signe alors en bas à droite de la dernière page).
+- Si l'image est absente (skill installé sans elle), le bloc laisse « [signature] » et le script s'arrête : signer à la main.
 
 ## Dépôt dans Drive — sans doublon
 
@@ -151,6 +156,7 @@ L'app crée **elle-même** le dossier de chaque affaire et ses sous-dossiers, au
 - `references/reglementation.md` — repères du Code de la commande publique utiles à la réponse.
 - `scripts/kartes_docx.py` — documents Word aux couleurs Kartes.
 - `assets/signature-sdr.png` — signature manuscrite (bloc `signature`), à n'utiliser que selon la rubrique « Signature ».
+- `scripts/kartes_signer.py` — appose la signature sur un formulaire de l'acheteur (.docx, .pdf) quand le RC l'exige ; nouveau fichier « … — signé ».
 - `scripts/kartes_chiffrage.py` — chiffrage Excel avec formules.
 - `modeles/source/*.json` — contenu des modèles par étape (01, 04, 05, 06) ; `modeles/*.docx|xlsx` — modèles validés par l'utilisateur.
 - `assets/` — logos de la charte (ne pas modifier).
